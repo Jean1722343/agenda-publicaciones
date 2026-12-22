@@ -7,9 +7,12 @@
 | Permisos de tus redes | Parameter Store de AWS, cifrados | Solo la función |
 | Datos de tu app de Google | Parameter Store, cifrados | La función y el panel |
 | Llave de AWS del panel | `~/.aws/credentials` | Tu usuario de la computadora |
+| Sesiones de TikTok | `datos/navegador/`, un perfil de Chrome por cuenta | Tu usuario de la computadora |
 | Videos y textos | `datos/` y una cubeta privada de S3 | Tú |
 
 El panel **escribe** los permisos de tus redes, pero no puede volver a leerlos. Tampoco puede tocar otra cosa de tu cuenta de AWS: su usuario solo alcanza los recursos de la agenda.
+
+**No compartas la carpeta `datos/navegador/`**: quien la tenga puede entrar a tus TikTok sin contraseña.
 
 `datos/`, `agenda-aws.json` y los `.env` están en `.gitignore`. Si haces un *fork*, no los subas.
 
@@ -24,7 +27,7 @@ No lo publiques en internet ni lo pongas detrás de un túnel: no está hecho pa
 - **La llave de AWS**: `bash aws/desplegar.sh nueva-llave` en CloudShell. La anterior muere en el momento.
 - **El token de Meta**: revócalo en el usuario del sistema y conecta de nuevo.
 - **YouTube**: quita la app en <https://myaccount.google.com/permissions>.
-- **La clave de Buffer**: bórrala en su configuración y crea otra.
+- **TikTok**: cierra esa sesión en TikTok → Configuración → Seguridad → Administrar dispositivos.
 
 ## Avisar de un fallo
 

@@ -11,7 +11,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .conexiones import canales_de_tiktok, paginas_de_meta
+from .conexiones import paginas_de_meta
 from .modelo import Invalido
 
 WEB = Path(__file__).parent / "web"
@@ -40,14 +40,13 @@ class Peticion(BaseHTTPRequestHandler):
         ("POST", r"/api/cuentas/([\w-]+)/comprobar", lambda s, _, c: s.agenda.comprobar(c)),
         ("POST", r"/api/cuentas/([\w-]+)/meta",
          lambda s, d, c: s.agenda.conectar_meta(c, d["token"].strip(), d["pagina"])),
-        ("POST", r"/api/cuentas/([\w-]+)/tiktok",
-         lambda s, d, c: s.agenda.conectar_tiktok(c, d["clave"].strip(), d["canal"])),
+        ("POST", r"/api/cuentas/([\w-]+)/tiktok/abrir", lambda s, _, c: s.agenda.abrir_tiktok(c)),
+        ("POST", r"/api/cuentas/([\w-]+)/tiktok", lambda s, _, c: s.agenda.conectar_tiktok(c)),
         ("POST", r"/api/cuentas/([\w-]+)/youtube",
          lambda s, _, c: {"enlace": s.agenda.enlace_google(c, s.regreso())}),
         ("DELETE", r"/api/cuentas/([\w-]+)/(instagram|facebook|youtube|tiktok)",
          lambda s, _, c, red: s.agenda.desconectar(c, red)),
         ("POST", r"/api/meta/paginas", lambda s, d: paginas_de_meta(d["token"].strip())),
-        ("POST", r"/api/buffer/canales", lambda s, d: canales_de_tiktok(d["clave"].strip())),
         ("POST", r"/api/google/app",
          lambda s, d: s.agenda.guardar_app_google(d["client_id"].strip(), d["client_secret"].strip())),
         ("POST", r"/api/publicaciones", lambda s, d: s.agenda.guardar(d)),

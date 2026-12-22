@@ -11,8 +11,10 @@ REDES = {
     "tiktok": {"nombre": "TikTok", "texto": 2200},
 }
 TITULO = 100                      # tope de YouTube
-VIDEO = 1024 ** 3                 # 1 GB, el tope de Buffer
+VIDEO = 1024 ** 3                 # 1 GB, el tope de los reels
 ANTICIPACION = timedelta(minutes=2)
+ANTICIPACION_TIKTOK = timedelta(minutes=30)          # al agendar: hay que alcanzar a subirlo
+ANTICIPACION_TIKTOK_MINIMA = timedelta(minutes=20)   # al entregarlo: TikTok pide quince
 
 
 class Invalido(Exception):
@@ -89,7 +91,10 @@ def publicacion(datos, cuentas, anterior=None):
             raise Invalido(f"El texto pasa de los {REDES[red]['texto']} caracteres de {REDES[red]['nombre']}")
         if red == "youtube" and re.search(r"[<>]", propio or texto):
             raise Invalido("YouTube no acepta < ni > en el texto")
-        redes[red] = {"cuando": a_texto(a_fecha(destino.get("cuando"))), "texto": propio, "programada": False}
+        cuando = a_fecha(destino.get("cuando"))
+        if red == "tiktok":  # TikTok Studio solo ofrece horas de cinco en cinco minutos
+            cuando = cuando.replace(minute=cuando.minute // 5 * 5, second=0)
+        redes[red] = {"cuando": a_texto(cuando), "texto": propio, "programada": False}
     if not redes:
         raise Invalido("Marca al menos una red")
 

@@ -2,11 +2,14 @@
 
     python -m agenda                                abre el panel
     python -m agenda conectar-aws agenda-aws.json   conecta el panel con tu AWS
+    python -m agenda tiktok                         entrega a TikTok lo que ya toca y termina
     python -m agenda importar CARPETA --cuenta ID   mete varios videos de golpe, uno por día
 """
 import argparse
 import json
 import os
+import subprocess
+import sys
 import webbrowser
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -15,6 +18,7 @@ from . import nube, servidor
 from .agenda import Agenda
 from .almacen import Almacen
 from .modelo import REDES, Invalido, a_texto
+from .reparto import Reparto
 
 DATOS = Path(os.environ.get("AGENDA_DATOS", Path(__file__).parent.parent / "datos"))
 
@@ -25,6 +29,7 @@ def abrir_panel(args):
         web = servidor.crear(agenda, args.puerto)
     except OSError:
         raise Invalido(f"El puerto {args.puerto} está ocupado. ¿Ya tienes el panel abierto? Prueba con --puerto 4341")
+    Reparto(agenda).arrancar()
     direccion = f"http://127.0.0.1:{args.puerto}"
     print(f"Panel en {direccion}  (Ctrl + C para cerrarlo; lo programado sale igual)")
     if not args.sin_navegador:
@@ -39,6 +44,26 @@ def conectar(args):
     nube.conectar_aws(args.archivo, DATOS)
     Path(args.archivo).unlink()
     print("AWS conectado. Borré el archivo de la llave; quedó en ~/.aws/credentials. Reinicia el panel.")
+
+
+TAREA = "Agenda Publicaciones - TikTok"
+
+
+def repartir(args):
+    """Una pasada, o poner y quitar la tarea de Windows que la repite cada hora."""
+    if args.cada_hora or args.quitar:
+        if os.name != "nt":
+            raise Invalido("La tarea es solo para Windows. En otros sistemas, agrega `python -m agenda tiktok` a cron")
+        if args.quitar:
+            orden = ["schtasks", "/Delete", "/F", "/TN", TAREA]
+        else:
+            python = Path(sys.executable).with_name("pythonw.exe")  # sin ventana negra
+            guion = Path(__file__).parent.parent / "tarea_tiktok.pyw"
+            orden = ["schtasks", "/Create", "/F", "/SC", "HOURLY", "/TN", TAREA, "/TR", f'"{python}" "{guion}"']
+        if subprocess.run(orden).returncode:
+            raise Invalido("Windows no aceptó el cambio")
+        return
+    print(f"{Reparto(Agenda(Almacen(DATOS))).pasada()} videos programados en TikTok")
 
 
 def importar(args):
@@ -74,6 +99,10 @@ def main():
     c = sub.add_parser("conectar-aws", help="conecta el panel con tu AWS")
     c.add_argument("archivo")
     c.set_defaults(accion=conectar)
+    t = sub.add_parser("tiktok", help="entrega a TikTok lo que ya toca")
+    t.add_argument("--cada-hora", action="store_true", help="crea la tarea de Windows que lo hace sola")
+    t.add_argument("--quitar", action="store_true", help="quita esa tarea")
+    t.set_defaults(accion=repartir)
     i = sub.add_parser("importar", help="crea un borrador por cada video de una carpeta")
     i.add_argument("carpeta")
     i.add_argument("--cuenta", required=True)

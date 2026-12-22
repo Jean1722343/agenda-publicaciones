@@ -66,6 +66,8 @@ class Nube:
             self.s3.upload_file(str(ruta), self.cubeta, clave, ExtraArgs={"ContentType": "video/mp4"})
 
     def guardar_publicacion(self, publicacion):
+        """TikTok se queda fuera: la función borra el video cuando salió en todas las redes que conoce."""
+        publicacion = {**publicacion, "redes": {r: d for r, d in publicacion["redes"].items() if r != "tiktok"}}
         self.s3.put_object(Bucket=self.cubeta, Key=f"publicaciones/{publicacion['id']}.json",
                            ContentType="application/json",
                            Body=json.dumps(publicacion, ensure_ascii=False).encode())

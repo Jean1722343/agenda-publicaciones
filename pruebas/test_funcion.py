@@ -213,30 +213,6 @@ class Redes(unittest.TestCase):
         with self.assertRaises(redes.Rechazado):
             redes.youtube(self.trabajo, credencial)
 
-    BUFFER = {"clave": "k", "organizacion": "o", "canal_id": "c"}
-    CANALES = {"data": {"channels": [{"id": "c", "service": "tiktok"}]}}
-
-    def test_tiktok_espera_a_que_salga(self):
-        self.respuestas = [
-            self.CANALES, {"id": "a", "status": "processing"},
-            {"data": {"assets": {"edges": [{"node": {"id": "a", "status": "ready"}}]}}},
-            {"data": {"createPost": {"post": {"id": "p"}}}}, {"data": {"post": {"status": "sending"}}},
-            {"data": {"post": {"status": "sent", "externalLink": "https://t"}}}]
-        self.assertEqual(redes.tiktok(self.trabajo, self.BUFFER)["enlace"], "https://t")
-        entrada = json.loads(self.llamadas[3][1])["variables"]["p"]
-        self.assertEqual((entrada["mode"], entrada["metadata"]["tiktok"]["isAiGenerated"]), ("shareNow", True))
-
-    def test_tiktok_rechazado_por_buffer(self):
-        self.respuestas = [self.CANALES, {"id": "a", "status": "ready"}, {"data": {"createPost": {"message": "límite"}}}]
-        with self.assertRaisesRegex(redes.Rechazado, "límite"):
-            redes.tiktok(self.trabajo, self.BUFFER)
-
-    def test_tiktok_sin_confirmar_queda_en_duda(self):
-        self.respuestas = [self.CANALES, {"id": "a", "status": "ready"}, {"data": {"createPost": {"post": {"id": "p"}}}}]
-        self.respuestas += [{"data": {"post": {"status": "sending"}}}] * redes.CONSULTAS
-        with self.assertRaises(redes.Dudoso):
-            redes.tiktok(self.trabajo, self.BUFFER)
-
 
 if __name__ == "__main__":
     unittest.main()

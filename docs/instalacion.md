@@ -56,5 +56,6 @@ Copia la carpeta `datos/` y crea una llave nueva con `bash agenda-publicaciones/
 |---|---|
 | «El puerto 4340 está ocupado» | El panel ya está abierto, o usa `python -m agenda --puerto 4341`. Si cambias de puerto, conecta YouTube con ese mismo |
 | Una publicación «atrasada» | Pasaron diez minutos y AWS no la atendió. Mira los registros de la función `agenda-publicar` en CloudWatch |
+| TikTok «no salió» | Mira la captura en `datos/capturas/`. Si pide iniciar sesión, vuelve a conectar esa cuenta |
 | «No salió» | El panel dice el motivo. Corrígelo y pulsa **Reintentar** |
 | «Revisar» | Pudo publicarse. **Míralo en la red** antes de elegir «Sí salió» o «Reintentar» |

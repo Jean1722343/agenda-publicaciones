@@ -1,6 +1,9 @@
 """Las acciones del panel. Une el almacén local con la nube y cuida que nada salga dos veces."""
-from . import conexiones, modelo, nube as nube_
+from datetime import timedelta
+
+from . import conexiones, modelo, nube as nube_, tiktok
 from .modelo import Invalido
+from .navegador import SinNavegador
 
 CORTADA = 16 * 60  # la función dura 15 minutos como máximo: pasado ese tiempo, «procesando» es que se cortó
 
@@ -10,6 +13,7 @@ class Agenda:
         self.almacen = almacen
         self.nube = nube
         self.google = conexiones.PermisosGoogle()
+        self.avisar_reparto = lambda: None  # lo cambia Reparto cuando está en marcha
 
     def _nube(self):
         if not self.nube:
@@ -26,8 +30,9 @@ class Agenda:
                 aviso = f"No se pudo consultar AWS ({type(e).__name__}): lo que ves puede no estar al día."
         lista = []
         for p in self.almacen.publicaciones():
+            hechos = self._con_tiktok(p["id"], estados)
             for red, destino in p["redes"].items():
-                destino["estado"] = self._estado(destino, estados.get(p["id"], {}).get(red))
+                destino["estado"] = self._estado(destino, hechos.get(red))
             lista.append(p)
         return {"cuentas": list(self.almacen.cuentas().values()), "publicaciones": lista, "redes": modelo.REDES,
                 "nube": bool(self.nube), "aviso": aviso}
@@ -47,7 +52,12 @@ class Agenda:
         return {"estado": "atrasada" if atraso > 10 * 60 else "programada"}
 
     def _atendidas(self, ident):
-        return self.nube.estados().get(ident, {}) if self.nube else {}
+        return self._con_tiktok(ident, self.nube.estados() if self.nube else {})
+
+    def _con_tiktok(self, ident, estados):
+        """Une lo que dejó escrito AWS con lo de TikTok, que se apunta en esta computadora."""
+        propio = self.almacen.estados_tiktok().get(ident)
+        return {**estados.get(ident, {}), **({"tiktok": propio} if propio else {})}
 
     # ── Cuentas ──
     def guardar_cuenta(self, datos, ident=None):
@@ -80,7 +90,8 @@ class Agenda:
         for otra in self.almacen.cuentas().values():
             if otra["id"] != ident and otra["redes"].get(red, {}).get("unico") == unico:
                 raise Invalido(f"@{usuario} ya está conectada en «{otra['nombre']}». Elegiste la cuenta equivocada")
-        self._nube().guardar_credencial(f"{ident}/{red}", credencial)
+        if credencial is not None:
+            self._nube().guardar_credencial(f"{ident}/{red}", credencial)
         with self.almacen.candado:
             cuenta = self._cuenta(ident)
             cuenta["redes"][red] = {"usuario": usuario, "unico": unico}
@@ -99,14 +110,25 @@ class Agenda:
                               pagina["instagram"], pagina["instagram"])
         return {"instagram": pagina["instagram"]}
 
-    def conectar_tiktok(self, ident, clave, canal_id):
+    def abrir_tiktok(self, ident):
+        """Abre un Chrome aparte para que la persona inicie sesión. Su contraseña no pasa por aquí."""
         self._cuenta(ident)
-        self._nube()
-        canal = next((c for c in conexiones.canales_de_tiktok(clave) if c["id"] == canal_id), None)
-        if not canal:
-            raise Invalido("Esa clave no alcanza ese TikTok")
-        self._guardar_red(ident, "tiktok", {"clave": clave, "organizacion": canal["organizacion"],
-                                            "canal_id": canal_id}, canal["usuario"], canal_id)
+        self._con_chrome(tiktok.abrir_sesion, ident)
+
+    def conectar_tiktok(self, ident):
+        self._cuenta(ident)
+        usuario = self._con_chrome(tiktok.leer_sesion, ident)
+        if not usuario:
+            raise Invalido("Todavía no has iniciado sesión en esa ventana")
+        self._guardar_red(ident, "tiktok", None, usuario, usuario.lower())
+
+    def _con_chrome(self, accion, ident):
+        try:
+            return accion(self.almacen.perfil(ident))
+        except SinNavegador as e:
+            raise Invalido(str(e)) from None
+        except ModuleNotFoundError:
+            raise Invalido("Falta instalar una pieza: python -m pip install -r requirements.txt") from None
 
     def guardar_app_google(self, client_id, client_secret):
         if not client_id.endswith(".apps.googleusercontent.com") or not client_secret:
@@ -130,14 +152,19 @@ class Agenda:
         if any(p["cuenta"] == ident and p["redes"].get(red, {}).get("programada")
                and red not in self._atendidas(p["id"]) for p in self.almacen.publicaciones()):
             raise Invalido("Hay publicaciones programadas en esa red. Cancélalas primero")
-        if self.nube:
+        if self.nube and red != "tiktok":
             self.nube.borrar_credencial(f"{ident}/{red}")
         cuenta["redes"].pop(red, None)
         self.almacen.guardar_cuenta(cuenta)
 
     def comprobar(self, ident):
-        redes = list(self._cuenta(ident)["redes"])
-        return self._nube().comprobar(ident, redes) if redes else {}
+        redes = [r for r in self._cuenta(ident)["redes"] if r != "tiktok"]
+        resultado = self._nube().comprobar(ident, redes) if redes else {}
+        if "tiktok" in self._cuenta(ident)["redes"]:
+            usuario = self._con_chrome(tiktok.leer_sesion, ident)
+            bien = usuario and usuario.lower() == self._cuenta(ident)["redes"]["tiktok"]["unico"]
+            resultado["tiktok"] = "bien" if bien else "hay que volver a iniciar sesión"
+        return resultado
 
     # ── Publicaciones ──
     def guardar(self, datos, ident=None):
@@ -159,8 +186,7 @@ class Agenda:
         return nueva
 
     def agendar(self, ident):
-        """Sube el video y crea un aviso por cada red que falte."""
-        nube = self._nube()
+        """Crea un aviso en AWS por cada red que falte. TikTok solo se marca: lo entrega `Reparto`."""
         with self.almacen.candado:
             p = self.almacen.publicacion(ident)
             conectadas = self._cuenta(p["cuenta"])["redes"]
@@ -172,21 +198,27 @@ class Agenda:
                 nombre = modelo.REDES[red]["nombre"]
                 if red not in conectadas:
                     raise Invalido(f"{nombre} no está conectado en esta cuenta")
-                if modelo.a_fecha(p["redes"][red]["cuando"]) < modelo.ahora() + modelo.ANTICIPACION:
+                minimo = modelo.ANTICIPACION_TIKTOK if red == "tiktok" else modelo.ANTICIPACION
+                if modelo.a_fecha(p["redes"][red]["cuando"]) < modelo.ahora() + minimo:
                     raise Invalido(f"La hora de {nombre} ya pasó o está demasiado cerca")
-            nube.subir_video(ident, self.almacen.ruta_video(p["video"]["archivo"]))
-            nube.guardar_publicacion(p)
+            if faltan != ["tiktok"]:
+                self._nube().subir_video(ident, self.almacen.ruta_video(p["video"]["archivo"]))
+                self._nube().guardar_publicacion(p)
             for red in faltan:
-                nube.cancelar(ident, red)  # por si quedó uno de un intento que se cortó
-                nube.programar(p, red)
+                if red != "tiktok":
+                    self._nube().cancelar(ident, red)  # por si quedó uno de un intento que se cortó
+                    self._nube().programar(p, red)
                 p["redes"][red]["programada"] = True
                 self.almacen.guardar_publicacion(p)
+        if "tiktok" in faltan:
+            self.avisar_reparto()
         return p
 
     def _cancelar_pendientes(self, p, atendidas):
         for red, destino in p["redes"].items():
             if destino["programada"] and red not in atendidas:
-                self._nube().cancelar(p["id"], red)
+                if red != "tiktok":
+                    self._nube().cancelar(p["id"], red)
                 destino["programada"] = False
         self.almacen.guardar_publicacion(p)
 
@@ -204,19 +236,23 @@ class Agenda:
                 raise Invalido("Se está publicando ahora mismo. Espera a que termine")
             if self.nube:
                 for red in p["redes"]:
-                    self.nube.cancelar(ident, red)
+                    if red != "tiktok":
+                        self.nube.cancelar(ident, red)
                 self.nube.borrar_publicacion(p)
+            self.almacen.poner_estado_tiktok(ident, None)
             self.almacen.borrar_publicacion(ident)
 
     def resolver(self, ident, red, accion):
         """Decide sobre una red con error o en duda: `publicada` la cierra y `reintentar` la vuelve a lanzar."""
-        nube = self._nube()
         with self.almacen.candado:
             p = self.almacen.publicacion(ident)
             registro = self._atendidas(ident).get(red)
             estado = registro and self._estado(p["redes"][red], registro)["estado"]
             if estado not in ("error", "dudosa"):
                 raise Invalido("Esa red no necesita revisión")
+            if red == "tiktok":
+                return self._resolver_tiktok(p, accion)
+            nube = self._nube()
             if accion == "publicada":
                 nube.poner_estado(ident, red, {"estado": "publicada", "id": None, "enlace": None,
                                                "momento": int(modelo.ahora().timestamp())})
@@ -231,3 +267,18 @@ class Agenda:
                 self.almacen.guardar_publicacion(p)
             else:
                 raise Invalido("No conozco esa acción")
+
+    def _resolver_tiktok(self, p, accion):
+        if accion == "publicada":
+            self.almacen.poner_estado_tiktok(p["id"], {"estado": "en_red"})
+        elif accion == "reintentar":
+            destino = p["redes"]["tiktok"]
+            pronto = modelo.ahora() + modelo.ANTICIPACION_TIKTOK + timedelta(minutes=5)
+            if modelo.a_fecha(destino["cuando"]) < pronto:  # si su hora sigue lejos, se respeta
+                pronto = pronto.replace(minute=pronto.minute // 5 * 5, second=0)
+                destino["cuando"] = modelo.a_texto(pronto)
+            self.almacen.guardar_publicacion(p)
+            self.almacen.poner_estado_tiktok(p["id"], None)
+            self.avisar_reparto()
+        else:
+            raise Invalido("No conozco esa acción")

@@ -21,8 +21,6 @@ from typing import Any, Callable
 
 VERSION_GRAPH = os.environ.get("VERSION_GRAPH", "v26.0")
 GRAPH = f"https://graph.facebook.com/{VERSION_GRAPH}"
-BUFFER = "https://api.buffer.com"
-BUFFER_SUBIDAS = "https://uploads.buffer.com/uploads/url"
 
 ESPERA = 15    # segundos entre consultas mientras la red procesa el video
 CONSULTAS = 20  # cuántas veces se pregunta antes de rendirse (5 minutos)
@@ -195,79 +193,7 @@ def youtube(trabajo, credencial):
     return {"id": r["id"], "enlace": f"https://youtu.be/{r['id']}"}
 
 
-# ── TikTok, a través de Buffer ───────────────────────────────────────────────────────────────────
-# TikTok no aprueba apps hechas para subir videos a las cuentas propias, y lo que publica una app sin
-# aprobar se queda en privado. Buffer sí está aprobado y su API publica en público.
-
-def _buffer(clave, consulta, variables, publica=False):
-    r, _ = (pedir_publicar if publica else pedir)(
-        BUFFER, json.dumps({"query": consulta, "variables": variables}).encode(),
-        {"Authorization": f"Bearer {clave}", "Content-Type": "application/json"})
-    if r.get("errors"):
-        error = r["errors"][0]
-        codigo = (error.get("extensions") or {}).get("code")
-        mensaje = f"Buffer: {error.get('message', 'sin detalle')}"
-        if publica and codigo in (None, "UNEXPECTED"):
-            raise Dudoso(mensaje)
-        raise (Rechazado if codigo in ("UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND") else Fallo)(mensaje)
-    return r["data"]
-
-
-def _canal_buffer(credencial):
-    datos = _buffer(credencial["clave"], "query($o: OrganizationId!) { channels(input: {organizationId: $o}) "
-                    "{ id service } }", {"o": credencial["organizacion"]})
-    if not any(c["id"] == credencial["canal_id"] and c["service"] == "tiktok" for c in datos["channels"]):
-        raise Rechazado("ese TikTok ya no está conectado en Buffer")
-
-
-def tiktok(trabajo, credencial):
-    _canal_buffer(credencial)
-    clave, organizacion = credencial["clave"], credencial["organizacion"]
-    recurso, _ = pedir(BUFFER_SUBIDAS, json.dumps({
-        "url": trabajo.enlace_temporal(),
-        "metadata": {"filename": "video.mp4", "organizationId": organizacion}}).encode(),
-        {"Authorization": f"Bearer {clave}", "Content-Type": "application/json", "Prefer": "wait=60"})
-    for _ in range(CONSULTAS):
-        if recurso.get("status") == "ready":
-            break
-        if recurso.get("status") == "failed":
-            raise Fallo("Buffer no pudo leer el video")
-        time.sleep(ESPERA)
-        datos = _buffer(clave, "query($i: AssetsInput!) { assets(input: $i) { edges { node { id status } } } }",
-                        {"i": {"organizationId": organizacion, "ids": [recurso["id"]]}})
-        recurso = next((n["node"] for n in datos["assets"]["edges"]), recurso)
-    else:
-        raise Fallo("Buffer no terminó de recibir el video a tiempo")
-
-    trabajo.antes_de_publicar()
-    creado = _buffer(clave, "mutation($p: CreatePostInput!) { createPost(input: $p) { "
-                     "... on PostActionSuccess { post { id } } ... on MutationError { message } } }",
-                     {"p": {"channelId": credencial["canal_id"], "text": trabajo.texto,
-                            "schedulingType": "automatic", "mode": "shareNow",
-                            "assets": [{"video": {"id": recurso["id"]}}],
-                            "metadata": {"tiktok": {"isAiGenerated": trabajo.ia}}}}, publica=True)["createPost"]
-    if not creado.get("post"):
-        raise Rechazado(f"Buffer: {creado.get('message', 'no aceptó la publicación')}")
-    return _seguir_en_buffer(clave, creado["post"]["id"])
-
-
-def _seguir_en_buffer(clave, ident):
-    """Buffer acepta primero y publica después: se pregunta hasta que TikTok conteste."""
-    for _ in range(CONSULTAS):
-        try:
-            post = _buffer(clave, "query($p: PostInput!) { post(input: $p) { status externalLink error { message } } }",
-                           {"p": {"id": ident}})["post"]
-        except Fallo:
-            post = {}  # la publicación ya está en marcha: no poder preguntar no la cancela
-        if post.get("status") == "sent":
-            return {"id": ident, "enlace": post.get("externalLink")}
-        if post.get("status") == "error":
-            raise Rechazado(f"TikTok: {(post.get('error') or {}).get('message', 'no aceptó el video')}")
-        time.sleep(ESPERA)
-    raise Dudoso("Buffer aceptó el video, pero TikTok todavía no confirma")
-
-
 # ── Registro ─────────────────────────────────────────────────────────────────────────────────────
 
-PUBLICAR = {"instagram": instagram, "facebook": facebook, "youtube": youtube, "tiktok": tiktok}
-COMPROBAR = {"instagram": _instagram_correcto, "facebook": _pagina, "youtube": _token_youtube, "tiktok": _canal_buffer}
+PUBLICAR = {"instagram": instagram, "facebook": facebook, "youtube": youtube}
+COMPROBAR = {"instagram": _instagram_correcto, "facebook": _pagina, "youtube": _token_youtube}

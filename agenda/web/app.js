@@ -5,6 +5,7 @@ const $ = (s) => document.querySelector(s);
 const ESTADOS = {
   borrador: 'borrador', programada: 'programada', procesando: 'publicando…', publicando: 'publicando…',
   publicada: 'publicada', error: 'no salió', dudosa: 'revisar', atrasada: 'atrasada',
+  en_red: 'lista en TikTok', // TikTok la publica por su cuenta a la hora
 };
 const POR_REVISAR = ['error', 'dudosa', 'atrasada'];
 
@@ -55,6 +56,8 @@ async function ocupado(boton, texto, accion) {
   try { return await accion(); } finally { boton.disabled = false; boton.textContent = antes; }
 }
 
+/** Sin AWS todavía se puede agendar en TikTok, que lo programa esta computadora. */
+const sePuedeAgendar = () => datos.nube || datos.cuentas.some((c) => c.redes.tiktok);
 const cuentaDe = (id) => datos.cuentas.find((c) => c.id === id) || { nombre: id, color: '#777777', redes: {} };
 const hora = (f) => new Date(f).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
 const dia = (f) => new Date(f).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -110,7 +113,7 @@ function pintarAvisos() {
       revisar.slice(0, 3).map((p) => h('button', { class: 'boton chico', onclick: () => editor(p) }, p.titulo))));
   }
   if (!datos.nube) {
-    avisos.push(h('p', { class: 'aviso' }, 'AWS todavía no está conectado: puedes preparar borradores, pero nada se publicará.'));
+    avisos.push(h('p', { class: 'aviso' }, 'AWS todavía no está conectado: por ahora solo se puede agendar en TikTok. Lo demás se queda en borrador.'));
   }
   if (datos.aviso) avisos.push(h('p', { class: 'aviso' }, datos.aviso));
   $('#avisos').replaceChildren(...avisos);
@@ -153,7 +156,8 @@ function calendario() {
 
 function lista() {
   const todas = visibles().sort((a, b) => primera(a).localeCompare(primera(b)));
-  const terminada = (p) => estados(p).every((e) => e === 'publicada');
+  const terminada = (p) => Object.values(p.redes).every((r) => r.estado.estado === 'publicada'
+    || (r.estado.estado === 'en_red' && new Date(r.cuando) < new Date()));
   const borradores = todas.filter(esBorrador);
   const filas = (ps) => h('div', { class: 'filas' }, ps.map((p) => h('div', { class: 'fila', color: cuentaDe(p.cuenta).color },
     h('span', {}, dia(primera(p)), h('br'), h('small', {}, hora(primera(p)))),
@@ -163,7 +167,7 @@ function lista() {
   const hechas = todas.filter(terminada).reverse();
   return [
     h('div', { class: 'barra' }, h('h2', {}, 'Por salir'),
-      borradores.length > 0 && h('button', { class: 'boton', disabled: !datos.nube, onclick: (e) => agendarTodo(e.target, borradores) },
+      borradores.length > 0 && h('button', { class: 'boton', disabled: !sePuedeAgendar(), onclick: (e) => agendarTodo(e.target, borradores) },
         `Agendar ${borradores.length === 1 ? 'el borrador' : `los ${borradores.length} borradores`}`)),
     pendientes.length ? filas(pendientes) : h('p', { class: 'suave' }, 'No hay nada pendiente.'),
     ...(hechas.length ? [h('h2', {}, 'Publicadas'), filas(hechas)] : []),
@@ -193,7 +197,7 @@ function cuentas() {
         c.redes[red] ? h('span', {}, c.redes[red].usuario) : h('span', { class: 'suave' }, 'Sin conectar'),
         c.redes[red]
           ? h('button', { class: 'boton chico', onclick: () => desconectar(c, red) }, 'Desconectar')
-          : h('button', { class: 'boton chico', disabled: !datos.nube, title: datos.nube ? null : 'Primero conecta AWS', onclick: () => CONECTAR[red](c) }, 'Conectar'))))),
+          : h('button', { class: 'boton chico', disabled: !datos.nube && red !== 'tiktok', title: datos.nube || red === 'tiktok' ? null : 'Primero conecta AWS', onclick: () => CONECTAR[red](c) }, 'Conectar'))))),
   ];
 }
 
@@ -286,22 +290,19 @@ function conectarMeta(c) {
 
 function conectarTikTok(c) {
   abrir({
-    titulo: `Conectar TikTok a ${c.nombre}`, boton: 'Buscar cuentas',
-    cuerpo: [h('p', {}, 'TikTok no deja publicar en público a las herramientas propias, así que el video pasa por Buffer.'),
-      h('ol', {}, h('li', {}, 'Conecta este TikTok en ', enlace('https://publish.buffer.com', 'Buffer'), '.'),
-        h('li', {}, 'Crea una ', enlace('https://publish.buffer.com/settings/api', 'clave de API'), ' con permiso para leer la cuenta, escribir publicaciones y leer y escribir archivos.')),
-      campo('Clave de API de Buffer', 'clave', { type: 'password' })],
-    alEnviar: async ({ clave }) => {
-      const canales = await api('POST', '/api/buffer/canales', { clave });
-      if (!canales.length) throw new Error('Esa cuenta de Buffer no tiene ningún TikTok conectado');
+    titulo: `Conectar TikTok a ${c.nombre}`, boton: 'Abrir TikTok',
+    cuerpo: [h('p', {}, 'Se abre un Chrome aparte, solo para esta cuenta. Inicia sesión ahí con el TikTok correcto: tu contraseña no pasa por este panel.'),
+      h('p', { class: 'suave' }, 'La cuenta tiene que poder programar desde la web (creador o empresa).')],
+    alEnviar: async () => {
+      await api('POST', `/api/cuentas/${c.id}/tiktok/abrir`);
       abrir({
-        titulo: `¿Cuál es el TikTok de ${c.nombre}?`, boton: 'Conectar',
-        cuerpo: opciones('TikTok', 'canal', canales.map((x) => h('option', { value: x.id }, x.usuario))),
-        alEnviar: async ({ canal }) => {
-          await api('POST', `/api/cuentas/${c.id}/tiktok`, { clave, canal });
+        titulo: 'Inicia sesión en la otra ventana', boton: 'Ya entré',
+        cuerpo: h('p', {}, 'Cuando veas tu cuenta de TikTok, vuelve aquí. El panel mirará el nombre de usuario y cerrará esa ventana.'),
+        alEnviar: async () => {
+          await api('POST', `/api/cuentas/${c.id}/tiktok`);
           cerrar();
           await cargar();
-          mensaje('TikTok quedó conectado.');
+          mensaje('TikTok quedó conectado. Revisa que sea la cuenta correcta.');
         },
       });
     },
@@ -416,7 +417,7 @@ function editor(p, fecha) {
         await ocupado(ev.target, 'Un momento…', () => api('POST', `/api/publicaciones/${p.id}/${red}/${accion}`));
         cerrar();
         await cargar();
-        mensaje(accion === 'reintentar' ? 'Sale en un par de minutos.' : 'Marcada como publicada.');
+        mensaje(accion !== 'reintentar' ? 'Anotado.' : red === 'tiktok' ? 'Se vuelve a intentar ahora.' : 'Sale en un par de minutos.');
       } catch (x) { error.textContent = x.message; }
     };
     const seguro = e.enlace && /^https:\/\//.test(e.enlace);
@@ -469,7 +470,7 @@ function editor(p, fecha) {
   const programada = p && estados(p).includes('programada');
   const { form, error } = abrir({
     titulo: p ? 'Editar publicación' : 'Nueva publicación', angosto: false,
-    boton: datos.nube ? 'Agendar' : 'Guardar borrador',
+    boton: sePuedeAgendar() ? 'Agendar' : 'Guardar borrador',
     cuerpo: h('div', { class: 'dos' }, cajaVideo, h('div', { class: 'columna' },
       h('label', { class: 'campo' }, 'Cuenta', selector),
       campo('Título', 'titulo', { value: p?.titulo || '', maxlength: 100 }),
@@ -477,7 +478,7 @@ function editor(p, fecha) {
       h('label', { class: 'campo' }, 'Día y hora', fechaGeneral), zona, ia, ninos)),
     izquierda: p && h('div', { class: 'izquierda barra' },
       h('button', {
-        class: 'boton borrar', type: 'button', onclick: (e) => confirm(`¿Borrar «${p.titulo}» del panel? No sale en las redes pendientes, y lo ya publicado sigue en su red.`)
+        class: 'boton borrar', type: 'button', onclick: (e) => confirm(`¿Borrar «${p.titulo}» del panel? No sale en las redes pendientes. Lo ya publicado, y lo que esté listo en TikTok, se quita en la propia red.`)
           && accion(e.target, 'Borrando…', () => api('DELETE', `/api/publicaciones/${p.id}`), 'Publicación borrada.'),
       }, 'Borrar'),
       programada && h('button', {
@@ -485,14 +486,16 @@ function editor(p, fecha) {
       }, 'No publicar')),
     alEnviar: async () => {
       await guardar();
-      if (datos.nube) {
+      if (sePuedeAgendar()) {
         try { await api('POST', `/api/publicaciones/${ident}/agendar`); } finally { await cargar(); }
       } else await cargar();
       cerrar();
-      mensaje(datos.nube ? 'Agendada. Sale aunque apagues la computadora.' : 'Borrador guardado.');
+      mensaje(!sePuedeAgendar() ? 'Borrador guardado.'
+        : filas.tiktok?.activa.checked ? 'Agendada. Deja el panel abierto hasta que diga «lista en TikTok».'
+          : 'Agendada. Sale aunque apagues la computadora.');
     },
   });
-  if (datos.nube) {
+  if (sePuedeAgendar()) {
     form.querySelector('.fuerte').before(h('button', {
       class: 'boton', type: 'button', onclick: (e) => form.reportValidity() && accion(e.target, 'Guardando…', guardar, 'Borrador guardado. No se publica hasta que lo agendes.'),
     }, 'Guardar borrador'));

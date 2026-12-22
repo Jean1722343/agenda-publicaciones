@@ -1,6 +1,6 @@
 # Agenda Publicaciones
 
-Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTube y TikTok**, con varias cuentas a la vez. Tú eliges el video, las redes y la hora; AWS lo publica solo, aunque tu computadora esté apagada.
+Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTube y TikTok**, con varias cuentas a la vez. Tú eliges el video, las redes y la hora; se publica solo, aunque tu computadora esté apagada.
 
 ![Calendario con publicaciones de tres cuentas](docs/calendario.png)
 
@@ -11,7 +11,7 @@ Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTu
 - **Un texto por red**, si el general no te sirve en alguna.
 - **Nunca publica dos veces.** Si una red no contesta, no adivina: te avisa para que lo revises.
 - **Te escribe un correo** cuando algo no sale.
-- **Sin mensualidad propia**: corre en tu cuenta de AWS y cuesta [centavos al mes](docs/costos.md).
+- **Sin mensualidades ni servicios de terceros**: corre en tu computadora y en tu cuenta de AWS, y cuesta [centavos al mes](docs/costos.md).
 
 ## Cómo funciona
 
@@ -25,14 +25,14 @@ flowchart LR
   L --> I[Instagram]
   L --> F[Facebook]
   L --> Y[YouTube]
-  L --> B[Buffer] --> T[TikTok]
+  P -- tu sesión de Chrome --> T[TikTok Studio,<br>que publica a la hora]
 ```
 
-No guarda sesiones de navegador ni contraseñas: usa las API oficiales con permisos que puedes retirar cuando quieras. El detalle está en [arquitectura](docs/arquitectura.md).
+Instagram, Facebook y YouTube van por sus API oficiales, con permisos que puedes retirar cuando quieras. TikTok va por su propio programador web. Ninguna contraseña pasa por el panel. El detalle está en [arquitectura](docs/arquitectura.md).
 
 ## Pruébalo sin configurar nada
 
-Necesitas Python 3.10 o más nuevo.
+Necesitas Python 3.10 o más nuevo y, para TikTok, Google Chrome.
 
 ```bash
 git clone https://github.com/Jean1722343/agenda-publicaciones.git
@@ -59,17 +59,17 @@ Entran como borradores: no sale nada hasta que pulses **Agendar**.
 
 ## Lo que debes saber antes
 
-- **TikTok pasa por [Buffer](https://buffer.com).** TikTok no aprueba apps hechas para subir videos a las cuentas de uno mismo. El plan gratis de Buffer alcanza para tres canales y diez publicaciones en cola por canal; aquí la cola vive en AWS, así que solo cuentan los canales.
+- **TikTok se programa con tu computadora.** Su API no aprueba apps hechas para subir videos a las cuentas de uno mismo, así que el panel abre un Chrome y llena TikTok Studio por ti. TikTok deja programar hasta diez días antes: lo más lejano espera en el panel y se entrega cuando le toca. Es automatizar su página y no una vía oficial: puede romperse si cambian el diseño, y TikTok podría limitar la cuenta. [Más detalle](docs/arquitectura.md#tiktok).
 - **Instagram tiene que ser cuenta profesional** (creador o empresa) y estar ligada a una página de Facebook.
 - **Solo publica videos MP4**, de hasta 1 GB. En Instagram y Facebook salen como reels.
-- **Estado del proyecto**: la lógica tiene pruebas automáticas con AWS y las redes simuladas. Todavía no se ha probado de punta a punta con cuentas reales; empieza con un video que no te importe.
+- **Estado del proyecto**: la lógica tiene pruebas automáticas con AWS y las redes simuladas, y TikTok se prueba con un Chrome real contra una copia de su formulario. Todavía no se ha probado de punta a punta con cuentas reales; empieza con un video que no te importe.
 
 ## Documentación
 
 | | |
 |---|---|
 | [Instalación](docs/instalacion.md) | Montar AWS, conectar el panel, actualizar y desinstalar |
-| [Conectar cuentas](docs/conectar-cuentas.md) | Meta, Google y Buffer, paso a paso |
+| [Conectar cuentas](docs/conectar-cuentas.md) | Meta, YouTube y TikTok, paso a paso |
 | [Arquitectura](docs/arquitectura.md) | Cómo está hecho y por qué así |
 | [Costos](docs/costos.md) | Qué se paga y cuánto |
 | [Seguridad](docs/seguridad.md) | Dónde vive cada credencial y qué hacer si se filtra |

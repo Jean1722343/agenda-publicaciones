@@ -11,6 +11,23 @@
 
 La copia de tu computadora manda; S3 solo tiene lo que está agendado.
 
+Ese es el camino de Instagram, Facebook y YouTube. TikTok tiene otro.
+
+## TikTok
+
+Los servicios que programan en TikTok, como Buffer, son apps que TikTok auditó: guardan el video en su servidor y, a la hora, llaman a la API. Esa puerta está cerrada para una herramienta personal: las [normas de la API](https://developers.tiktok.com/doc/content-sharing-guidelines/) no aceptan utilidades para subir a cuentas propias, y lo que publica una app sin auditar queda en privado.
+
+Lo que sí tiene cualquier cuenta de creador es el programador de **TikTok Studio**. El panel lo usa así:
+
+1. Al agendar, la publicación queda en espera. `reparto.py` revisa cada minuto cuáles están a menos de diez días.
+2. Abre un Chrome con el perfil de esa cuenta y **comprueba el usuario** antes de subir nada.
+3. Sube el video, escribe el texto, pone la etiqueta de IA si toca y elige día y hora. Cada dato se vuelve a leer; si uno no coincide, se detiene.
+4. Pulsa «Programar» una sola vez y espera a que TikTok cambie de página. Sin esa confirmación queda como `dudosa`.
+
+A partir de ahí el video está en los servidores de TikTok, con el estado `en_red`. El panel no vuelve a preguntar si salió. Si algo falla, deja una captura de la pantalla en `datos/capturas/`.
+
+El riesgo es doble: un cambio de diseño en TikTok Studio puede obligar a ajustar `tiktok.py`, y al ser una automatización no aprobada, TikTok podría limitar la cuenta.
+
 ## Por qué no publica dos veces
 
 Es el fallo más caro de un programa así, y AWS puede entregar un mismo aviso más de una vez.
@@ -26,6 +43,7 @@ Es el fallo más caro de un programa así, y AWS puede entregar un mismo aviso m
 | `publicada` | La red lo confirmó |
 | `error` | No salió. Se puede reintentar sin riesgo |
 | `dudosa` | Pudo salir. Hay que mirarla |
+| `en_red` | TikTok la tiene programada y la publica por su cuenta |
 
 ## Las piezas
 
@@ -34,7 +52,10 @@ Es el fallo más caro de un programa así, y AWS puede entregar un mismo aviso m
 | `agenda/modelo.py` | Qué es una cuenta y una publicación, y los límites de cada red |
 | `agenda/almacen.py` | Los archivos de `datos/` |
 | `agenda/nube.py` | Todo lo que el panel hace en AWS |
-| `agenda/conexiones.py` | Los pasos para conectar Meta, Google y Buffer |
+| `agenda/conexiones.py` | Los pasos para conectar Meta y Google |
+| `agenda/tiktok.py` | Llenar el formulario de TikTok Studio |
+| `agenda/navegador.py` | Manejar Chrome por su protocolo DevTools |
+| `agenda/reparto.py` | Decidir cuándo se entrega cada video a TikTok |
 | `agenda/agenda.py` | Las acciones: agendar, cancelar, reintentar |
 | `agenda/servidor.py` | El servidor local |
 | `agenda/web/` | La interfaz |
@@ -44,10 +65,9 @@ Es el fallo más caro de un programa así, y AWS puede entregar un mismo aviso m
 
 ## Decisiones
 
-- **API oficiales, no un navegador automatizado.** Mantener sesiones abiertas en un servidor se rompe con cada cambio de la página, y las redes lo bloquean.
+- **API oficiales donde se puede.** Solo TikTok usa el navegador, y desde tu computadora: una sesión abierta en un servidor es más frágil y más fácil de bloquear.
 - **Un aviso por red**, no un proceso que revise cada minuto: sale a la hora exacta y no se paga nada mientras espera.
 - **Sin base de datos.** Los estados son archivos pequeños en S3.
-- **TikTok por Buffer.** Las normas de TikTok descartan las apps internas para subir a cuentas propias, y lo que publica una app sin auditar queda en privado.
 
 ## Agregar una red
 

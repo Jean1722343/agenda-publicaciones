@@ -31,12 +31,25 @@ Se conectan juntos, con un solo token que no caduca.
 
 ## TikTok
 
-1. Crea una cuenta en <https://buffer.com> y conecta ahí tu TikTok.
-2. En <https://publish.buffer.com/settings/api> crea una clave con permiso para leer la cuenta, leer y escribir publicaciones, y leer y escribir archivos.
-3. En el panel: Conectar → pega la clave → elige el TikTok.
+No necesita AWS. La cuenta tiene que ser de creador o de empresa, que son las que pueden programar desde la web.
 
-El plan gratis alcanza para tres canales. Con más, revisa [los costos](costos.md).
+1. En el panel: Conectar → **Abrir TikTok**. Se abre un Chrome aparte, solo para esa cuenta.
+2. Inicia sesión ahí con el TikTok correcto.
+3. Vuelve al panel y pulsa **Ya entré**. Revisa que el usuario sea el que esperabas.
+
+Repite con cada cuenta: cada una guarda su sesión en su propio perfil. Si TikTok la cierra, el panel te lo dice y la abres otra vez.
+
+**Para no depender del panel abierto**, crea la tarea de Windows que revisa cada hora si hay algo que entregar:
+
+```bash
+python -m agenda tiktok --cada-hora
+python -m agenda tiktok --quitar      # para quitarla
+```
+
+La computadora tiene que encenderse alguna vez entre diez días antes de la publicación y media hora antes. Cuando el panel diga **lista en TikTok**, ya puedes apagarla.
+
+Para cambiar o cancelar algo que ya está listo en TikTok, hazlo en TikTok Studio → Publicaciones.
 
 ## Comprobar
 
-El botón **Comprobar** le pide a AWS que pruebe cada credencial sin publicar nada. Úsalo al terminar y cada vez que cambies una contraseña: algunas redes retiran los permisos cuando lo haces.
+El botón **Comprobar** prueba cada credencial sin publicar nada. Úsalo al terminar y cada vez que cambies una contraseña: algunas redes retiran los permisos cuando lo haces.

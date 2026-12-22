@@ -8,10 +8,11 @@ import unittest
 from datetime import timedelta
 from unittest import mock
 
-from agenda import conexiones, modelo, servidor
+from agenda import conexiones, modelo, servidor, tiktok
 from agenda.agenda import Agenda
 from agenda.almacen import Almacen
 from agenda.modelo import Invalido
+from agenda.reparto import Reparto
 
 MP4 = b"\0\0\0\x18ftypmp42" + b"\0" * 50
 
@@ -44,7 +45,7 @@ class Base(unittest.TestCase):
         self.agenda = Agenda(Almacen(carpeta.name), self.nube)
         self.agenda.guardar_cuenta({"nombre": "Mi Marca"})
         cuenta = self.agenda.almacen.cuentas()["mi-marca"]
-        cuenta["redes"] = {r: {"usuario": "x", "unico": r} for r in ("instagram", "youtube")}
+        cuenta["redes"] = {r: {"usuario": "x", "unico": r} for r in ("instagram", "youtube", "tiktok")}
         self.agenda.almacen.guardar_cuenta(cuenta)
         self.video = self.agenda.almacen.recibir_video(io.BytesIO(MP4), len(MP4))
 
@@ -75,7 +76,7 @@ class Publicaciones(Base):
             self.agenda.agendar(p["id"])
 
     def test_no_agenda_una_red_sin_conectar(self):
-        p = self.agenda.guardar(self.datos(redes={"tiktok": {"cuando": en(60)}}))
+        p = self.agenda.guardar(self.datos(redes={"facebook": {"cuando": en(60)}}))
         with self.assertRaisesRegex(Invalido, "no está conectado"):
             self.agenda.agendar(p["id"])
 
@@ -129,6 +130,80 @@ class Publicaciones(Base):
     def test_solo_acepta_mp4(self):
         with self.assertRaisesRegex(Invalido, "MP4"):
             self.agenda.almacen.recibir_video(io.BytesIO(b"<html>" * 9), 54)
+
+
+class TikTok(Base):
+    def setUp(self):
+        super().setUp()
+        self.subidas = []
+        self.falla = []
+
+        def programar(perfil, usuario, video, texto, cuando, ia, antes, captura):
+            if self.falla:
+                raise self.falla.pop(0)
+            antes()
+            self.subidas.append((usuario, texto, cuando))
+        p = mock.patch.object(tiktok, "programar", programar)
+        p.start()
+        self.addCleanup(p.stop)
+        self.reparto = Reparto(self.agenda)
+
+    def agendada(self, minutos=60):
+        p = self.agenda.guardar(self.datos(redes={"tiktok": {"cuando": en(minutos)}}))
+        self.agenda.agendar(p["id"])
+        return p["id"]
+
+    def estado(self):
+        return self.agenda.resumen()["publicaciones"][0]["redes"]["tiktok"]["estado"]["estado"]
+
+    def test_funciona_sin_aws(self):
+        self.agenda.nube = None
+        self.agendada()
+        self.assertEqual(self.reparto.pasada(), 1)
+        self.assertEqual(self.estado(), "en_red")
+
+    def test_no_se_sube_dos_veces(self):
+        self.agendada()
+        self.reparto.pasada()
+        self.reparto.pasada()
+        self.assertEqual(len(self.subidas), 1)
+
+    def test_espera_a_que_falten_diez_dias(self):
+        self.agendada(60 * 24 * 12)
+        self.assertEqual((self.reparto.pasada(), self.estado()), (0, "programada"))
+
+    def test_la_hora_queda_en_multiplos_de_cinco(self):
+        self.agendada(63)
+        self.reparto.pasada()
+        self.assertEqual(self.subidas[0][2].minute % 5, 0)
+
+    def test_un_fallo_seguro_se_repite_y_uno_dudoso_no(self):
+        self.falla = [tiktok.NoSeProgramo("x")]
+        self.agendada()
+        self.assertEqual(self.reparto.pasada(), 1)
+        self.falla = [tiktok.Dudoso("x")]
+        ident = self.agendada()
+        self.assertEqual(self.reparto.pasada(), 0)
+        self.assertEqual(self.agenda.almacen.estados_tiktok()[ident]["estado"], "dudosa")
+
+    def test_sin_sesion_no_insiste(self):
+        self.falla = [tiktok.HaceFaltaPersona("x")] * 2
+        ident = self.agendada()
+        self.reparto.pasada()
+        self.assertEqual((self.estado(), len(self.falla)), ("error", 1))
+        self.falla.clear()
+        self.agenda.resolver(ident, "tiktok", "reintentar")
+        self.assertEqual(self.reparto.pasada(), 1)
+
+    def test_cancelar_antes_de_entregarla(self):
+        ident = self.agendada()
+        self.agenda.cancelar(ident)
+        self.assertEqual(self.reparto.pasada(), 0)
+
+    def test_tiktok_no_viaja_a_aws(self):
+        p = self.agenda.guardar(self.datos(redes={"instagram": {"cuando": en(60)}, "tiktok": {"cuando": en(60)}}))
+        self.agenda.agendar(p["id"])
+        self.assertEqual(list(self.nube.avisos), [f"{p['id']}-instagram"])
 
 
 class Cuentas(Base):

@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import threading
+import time
 from pathlib import Path
 
 from .modelo import VIDEO, Invalido
@@ -78,6 +79,24 @@ class Almacen:
             self._ruta(ident).unlink()
             if not any(p["video"]["archivo"] == archivo for p in self.publicaciones()):
                 self.ruta_video(archivo).unlink(missing_ok=True)
+
+    # ── TikTok ──
+    # Lo programa esta computadora, así que su estado vive aquí y no en AWS.
+    def estados_tiktok(self):
+        return self._leer(self.carpeta / "tiktok.json", {})
+
+    def poner_estado_tiktok(self, ident, estado):
+        """Con `estado` en None lo olvida."""
+        with self.candado:
+            todos = self.estados_tiktok()
+            todos.pop(ident, None)
+            if estado:
+                todos[ident] = {**estado, "momento": int(time.time())}
+            self._escribir(self.carpeta / "tiktok.json", todos)
+
+    def perfil(self, cuenta):
+        """La carpeta de Chrome con la sesión de TikTok de una cuenta."""
+        return self.carpeta / "navegador" / cuenta
 
     # ── Videos ──
     def ruta_video(self, archivo):

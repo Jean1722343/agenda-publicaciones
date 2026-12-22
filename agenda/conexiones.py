@@ -35,26 +35,6 @@ def paginas_de_meta(token):
              "instagram": (p.get("instagram_business_account") or {}).get("username")} for p in r.get("data", [])]
 
 
-# ── TikTok, a través de Buffer ──
-def _buffer(clave, consulta, variables=None):
-    r = _pedir("Buffer", "https://api.buffer.com", json.dumps({"query": consulta, "variables": variables or {}}).encode(),
-               {"Authorization": f"Bearer {clave}", "Content-Type": "application/json"})
-    if r.get("errors"):
-        raise Invalido("Buffer no aceptó la clave o le faltan permisos")
-    return r["data"]
-
-
-def canales_de_tiktok(clave):
-    organizaciones = _buffer(clave, "{ account { organizations { id } } }")["account"]["organizations"]
-    canales = []
-    for o in organizaciones:
-        r = _buffer(clave, "query($o: OrganizationId!) { channels(input: {organizationId: $o}) { id name service } }",
-                    {"o": o["id"]})
-        canales += [{"id": c["id"], "usuario": c["name"], "organizacion": o["id"]}
-                    for c in r["channels"] if c["service"] == "tiktok"]
-    return canales
-
-
 # ── YouTube ──
 class PermisosGoogle:
     """Inicio de sesión con Google. `estado` liga la respuesta con la petición que salió de este panel."""
