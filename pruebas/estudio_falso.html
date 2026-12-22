@@ -30,9 +30,12 @@ $('#archivo').onchange = () => { $('#forma').hidden = false; setTimeout(() => {
   $('[data-e2e=upload_status_container]').textContent = 'Uploaded (61KB)'; $('#ed').textContent = 'nombre-del-archivo';
   dialogo('Turn on automatic content checks?', ['Cancel'], ['Turn on', () => { window.trampa = 'activó ajustes'; }]);
 }, 700); };
-$('#mas').onclick = () => { $('#avanzado').innerHTML = '<div data-e2e="aigc_container"><label class="sw"><input type="checkbox"></label></div>'; };
+$('#avanzado').innerHTML = '<div data-e2e="aigc_container"><label class="sw"><input type="checkbox"></label></div>'; // está desde el principio, escondida
+$('#avanzado').style.display = 'none';
+$('#mas').onclick = () => { $('#avanzado').style.display = ''; };
+$('.sw input').onclick = (e) => { if (!e.target.checked) return; e.preventDefault(); dialogo('Labeling AI-generated content', ['Not now'], ['Turn on', () => setTimeout(() => { $('.sw input').checked = true; }, 50)]); };
 $('[value=schedule]').onclick = (e) => { e.preventDefault(); dialogo('Allow your video to be saved for scheduled posting?', ['Cancel'], ['Allow', () => setTimeout(() => {
-  $('[value=schedule]').checked = true; $('#campos').hidden = false; $('#fecha').value = iso(hoy); $('#hora').value = '00:00'; $('[data-e2e=post_video_button]').textContent = 'Schedule'; }, 50)]); };
+  $('[value=schedule]').checked = true; $('#campos').hidden = false; if (!NUEVO) { $('#fecha').value = iso(hoy); $('#hora').value = '00:00'; } $('[data-e2e=post_video_button]').textContent = 'Schedule'; }, 50)]); };
 function pinta() { const y = vista.getFullYear(), m = vista.getMonth(); $('#mes').textContent = `${m + 1}/${y}`; $('#dias').innerHTML = '';
   for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) { const s = document.createElement('span'), f = new Date(y, m, d, 23), n = (f - hoy) / 864e5;
     s.textContent = d; s.className = 'day' + (n >= 0 && n < 11 ? ' valid' : ''); s.onclick = () => { if (s.classList.contains('valid')) { $('#fecha').value = iso(f); $('.calendar-wrapper').classList.remove('abierto'); } }; $('#dias').append(s); } }
@@ -41,6 +44,23 @@ document.querySelectorAll('.arrow').forEach((a, i) => { a.onclick = () => { vist
 $('#hora').onclick = () => $('.tiktok-timepicker').classList.add('abierto');
 const col = (id, n, paso, pon) => { for (let i = 0; i < n; i += paso) { const s = document.createElement('div'); s.className = 'tiktok-timepicker-option-item'; s.textContent = dos(i); s.onclick = () => pon(dos(i)); $(id).append(s); } };
 col('#hh', 24, 1, (v) => { $('#hora').value = v + $('#hora').value.slice(2); }); col('#mm', 60, 5, (v) => { $('#hora').value = $('#hora').value.slice(0, 3) + v; });
+// El formulario nuevo: los mismos valores, con botones en lugar de campos. Lo activa la prueba.
+const NUEVO = false, MES = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+if (NUEVO) {
+  $('#campos').innerHTML = '<div role="combobox" aria-haspopup="true" id="vf">-</div><div role="combobox" aria-haspopup="true" id="vh">00:00</div><input id="hora" type="hidden"><input id="fecha" type="hidden">';
+  const muestra = (f) => { $('#fecha').value = iso(f); $('#vf').textContent = `${MES[f.getMonth()]} ${f.getDate()}, ${f.getFullYear()}`; };
+  muestra(hoy); $('#hora').value = '00:00';
+  const panel = (id) => { $('#panel')?.remove(); const p = $('[data-e2e=schedule_container]').appendChild(document.createElement('div')); p.id = 'panel'; p.className = id; return p; };
+  const boton = (texto, clase, f) => { const b = document.createElement('button'); b.textContent = texto; b.className = clase; b.onclick = f; return b; };
+  const dias = () => { const y = vista.getFullYear(), m = vista.getMonth(), p = panel('x');
+    p.innerHTML = '<div class="DatePicker__header"><button id=":r1:-next-button">&gt;</button></div>';
+    p.querySelector('button').onclick = () => { vista = new Date(y, m + 1, 1); dias(); };
+    for (let i = 1 - new Date(y, m, 1).getDay(); i <= 42 - new Date(y, m, 1).getDay(); i++) { const f = new Date(y, m, i, 23), n = (f - hoy) / 864e5; // también enseña días de otros meses
+      const b = boton(f.getDate(), 'DatePicker__day', () => { muestra(f); p.remove(); }); b.dataset.outside = f.getMonth() !== m; b.disabled = !(n >= 0 && n < 11); p.append(b); } };
+  $('#vf').onclick = dias;
+  $('#vh').onclick = () => { const p = panel('TimePicker__wheel'); [[24, 1], [60, 5]].forEach(([n, paso], c) => { const l = p.appendChild(document.createElement('div')); l.setAttribute('role', 'listbox');
+    for (let i = 0; i < n; i += paso) { const b = boton(dos(i), '', () => { const v = $('#hora').value.split(':'); v[c] = dos(i); $('#hora').value = $('#vh').textContent = v.join(':'); }); b.setAttribute('role', 'option'); l.append(b); } }); };
+}
 $('[data-e2e=post_video_button]').onclick = () => dialogo('Continue to post? We are still checking your video', ['Cancel'], ['Post now', async () => {
   await fetch('/recibido', { method: 'POST', body: JSON.stringify({ texto: $('#ed').innerText, fecha: $('#fecha').value, hora: $('#hora').value, ia: !!$('.sw input')?.checked, trampa: window.trampa || null }) });
   location.href = '/tiktokstudio/content'; }]);

@@ -143,9 +143,10 @@ class TikTok(Base):
                 raise self.falla.pop(0)
             antes()
             self.subidas.append((usuario, texto, cuando))
-        p = mock.patch.object(tiktok, "programar", programar)
-        p.start()
-        self.addCleanup(p.stop)
+        for p in (mock.patch.object(tiktok, "programar", programar),
+                  mock.patch("agenda.reparto.CERROJO", 0)):  # un panel abierto no debe frenar las pruebas
+            p.start()
+            self.addCleanup(p.stop)
         self.reparto = Reparto(self.agenda)
 
     def agendada(self, minutos=60):

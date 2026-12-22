@@ -148,10 +148,12 @@ def _poner_texto(nav, texto):
 
 
 def _marcar_ia(nav, ia):
-    if nav.evaluar(f"!{ETIQUETA_IA}"):
+    # La casilla existe desde el principio, pero escondida: hasta abrir «Mostrar más» no se puede pulsar.
+    a_la_vista = f"{ETIQUETA_IA}?.parentElement.getBoundingClientRect().width"
+    if not nav.evaluar(f"Boolean({a_la_vista})"):
         nav.clic("[...document.querySelectorAll('[data-e2e=advanced_settings_container] *, div, span')]"
                  ".filter(e => /^(show more|mostrar más|ver más)$/i.test((e.innerText || '').trim())).pop()")
-    if not nav.esperar(ETIQUETA_IA, 8):
+    if not nav.esperar(a_la_vista, 8):
         if ia:
             raise NoSeProgramo("No apareció la etiqueta de contenido con IA de TikTok")
         return
@@ -169,6 +171,57 @@ def _poner_hora(nav, cuando):
     if not nav.evaluar(f"{RADIO}?.checked"):
         raise HaceFaltaPersona("Esta cuenta de TikTok no deja programar desde la web")
 
+    nuevo = f"{HORARIO}.querySelectorAll('[role=combobox][aria-haspopup]').length > 1"
+    if not nav.esperar(f"{nuevo} || {HORARIO}.querySelectorAll('input:not([type=radio])').length > 1", 10):
+        raise NoSeProgramo("TikTok no mostró la fecha y la hora")
+    # TikTok cambia de formulario por cuentas: unas ven el nuevo antes que otras.
+    (_elegir_hora_nueva if nav.evaluar(nuevo) else _elegir_hora_anterior)(nav, cuando)
+
+
+MESES = {m: i // 2 + 1 for i, m in enumerate(
+    "jan ene feb feb mar mar apr abr may may jun jun jul jul aug ago sep sep oct oct nov nov dec dic".split())}
+
+
+def _leer_fecha(texto):
+    """«Dec 22, 2026» o «22 dic 2026» → (2026, 12, 22). Si no se entiende, None."""
+    texto = (texto or "").lower()
+    anio, dia = re.search(r"\b(20\d\d)\b", texto), re.search(r"\b(\d{1,2})\b", texto)
+    mes = next((MESES[p[:3]] for p in re.findall(r"[a-z]{3,}", texto) if p[:3] in MESES), None)
+    return (int(anio[1]), mes, int(dia[1])) if anio and dia and mes else None
+
+
+def _elegir_hora_nueva(nav, cuando):
+    def campo(n):
+        return f"{HORARIO}.querySelectorAll('[role=combobox][aria-haspopup]')[{n}]"
+
+    def fecha():
+        return _leer_fecha(nav.evaluar(f"{campo(0)}?.innerText"))
+    actual, dia = fecha(), (cuando.year, cuando.month, cuando.day)
+    if not actual:
+        raise NoSeProgramo("No se entendió la fecha que enseña TikTok")
+    if actual != dia:
+        nav.clic(campo(0))
+        for _ in range((dia[0] - actual[0]) * 12 + dia[1] - actual[1]):
+            nav.clic("document.querySelector('[class*=DatePicker__header] [id$=next-button]')")
+        nav.clic("[...document.querySelectorAll('button[class*=DatePicker__day]')].find(b => !b.disabled "
+                 f"&& b.dataset.outside === 'false' && b.innerText.trim() === '{cuando.day}')")
+        if fecha() != dia:
+            raise NoSeProgramo("No se pudo elegir el día en TikTok")
+
+    columnas = "document.querySelectorAll('[class*=TimePicker__wheel] [role=listbox]')"
+    if not nav.evaluar(f"{columnas}.length"):
+        nav.clic(campo(1))
+    for columna, valor in enumerate((f"{cuando:%H}", f"{cuando:%M}")):
+        nav.clic(f"[...({columnas}[{columna}]?.querySelectorAll('[role=option]') || [])]"
+                 f".find(b => b.innerText.trim() === '{valor}')")
+    if not nav.esperar(f"{campo(1)}?.innerText.trim() === '{cuando:%H:%M}'", 4):
+        raise NoSeProgramo("No se pudo elegir la hora en TikTok")
+    nav.tecla("Escape", 27)
+    if fecha() != dia:  # se vuelve a leer: cambiar la hora no debe mover el día
+        raise NoSeProgramo("TikTok movió el día al elegir la hora")
+
+
+def _elegir_hora_anterior(nav, cuando):
     def campo(patron):
         return f"[...{HORARIO}.querySelectorAll('input')].find(i => /{patron}/.test(i.value))"
     fecha, hora = campo(r"^\d{4}-\d{2}-\d{2}$"), campo(r"^\d{1,2}:\d{2}")

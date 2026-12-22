@@ -22,11 +22,14 @@ class Sitio(BaseHTTPRequestHandler):
     usuario = "demo"
     recibido = []
     dias = 11
+    nuevo = False  # TikTok enseña un formulario u otro según la cuenta
 
     def do_GET(self):
         if "account/info" in self.path:
             return self._dar(json.dumps({"data": {"username": self.usuario}}).encode(), "application/json")
         falso = Path(__file__).with_name("estudio_falso.html").read_bytes().replace(b"n < 11", b"n < %d" % self.dias)
+        if self.nuevo:
+            falso = falso.replace(b"NUEVO = false", b"NUEVO = true")
         self._dar(falso if "/upload" in self.path else b"<p>Posts</p>", "text/html; charset=utf-8")
 
     def do_POST(self):
@@ -94,6 +97,21 @@ class Estudio(unittest.TestCase):
             self.programar((datetime.now().astimezone() + timedelta(days=20)).replace(minute=0))
         self.assertEqual((Sitio.recibido, self.avisos), ([], 0))
         self.assertTrue((self.carpeta / "captura.png").exists())
+
+
+class EstudioNuevo(Estudio):
+    """Lo mismo, con el selector de fecha y hora que TikTok estrenó en diciembre de 2026."""
+
+    def setUp(self):
+        super().setUp()
+        cambio = mock.patch.object(Sitio, "nuevo", True)
+        cambio.start()
+        self.addCleanup(cambio.stop)
+
+    def test_lee_la_fecha_en_los_dos_idiomas(self):
+        for texto in ("Dec 22, 2026", "22 dic 2026", "22 de diciembre de 2026"):
+            self.assertEqual(tiktok._leer_fecha(texto), (2026, 12, 22))
+        self.assertIsNone(tiktok._leer_fecha("mañana"))
 
 
 if __name__ == "__main__":
