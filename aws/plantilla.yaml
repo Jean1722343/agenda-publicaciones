@@ -1,0 +1,197 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Agenda Publicaciones - publica cada video en su red a la hora elegida
+
+Parameters:
+  Correo:
+    Type: String
+    Description: A donde llegan los avisos de error y de gasto
+  LimiteUSD:
+    Type: Number
+    Default: 2
+    Description: Presupuesto mensual. Al llegar a la mitad llega un correo; no apaga nada
+
+Resources:
+
+  # ── Almacén: videos, publicaciones y lo que pasó con cada una ──
+  Cubeta:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - Id: subidas-a-medias
+            Status: Enabled
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+
+  # ── Avisos por correo ──
+  Avisos:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref Correo }
+
+  # ── La función que publica ──
+  RolFuncion:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }
+      Policies:
+        - PolicyName: publicar
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket   # sin esto, un archivo que no existe responde 403 en vez de 404
+                Resource: !GetAtt Cubeta.Arn
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${Cubeta.Arn}/*'
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${Cubeta.Arn}/estado/*'
+              - Effect: Allow
+                Action: s3:DeleteObject
+                Resource: !Sub '${Cubeta.Arn}/videos/*'
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/agenda/*'
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Avisos
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Registros.Arn
+
+  Registros:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/agenda-publicar
+      RetentionInDays: 14
+
+  Funcion:
+    Type: AWS::Lambda::Function
+    DependsOn: Registros
+    Properties:
+      FunctionName: agenda-publicar
+      Runtime: python3.13
+      Handler: publicar.handler
+      Role: !GetAtt RolFuncion.Arn
+      Timeout: 900
+      MemorySize: 256
+      Code:
+        ZipFile: "def handler(e, c): raise RuntimeError('falta subir el codigo: corre desplegar.sh')"
+      Environment:
+        Variables:
+          CUBETA: !Ref Cubeta
+          TEMA: !Ref Avisos
+
+  # Los reintentos los decide el código, que sabe cuándo es seguro repetir. AWS no reintenta por su cuenta.
+  SinReintentos:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref Funcion
+      Qualifier: $LATEST
+      MaximumRetryAttempts: 0
+
+  AlarmaErrores:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: La funcion que publica se cayo. Revisa el panel
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref Funcion }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Avisos]
+
+  # ── El reloj: el panel crea aquí un aviso por publicación y red ──
+  GrupoAvisos:
+    Type: AWS::Scheduler::ScheduleGroup
+    Properties:
+      Name: agenda
+
+  RolReloj:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { 'aws:SourceAccount': !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: despertar
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: lambda:InvokeFunction, Resource: !GetAtt Funcion.Arn }
+
+  # ── El usuario del panel: solo puede tocar esta agenda ──
+  UsuarioPanel:
+    Type: AWS::IAM::User
+    Properties:
+      Policies:
+        - PolicyName: panel
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Cubeta.Arn
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject, s3:AbortMultipartUpload]
+                Resource: !Sub '${Cubeta.Arn}/*'
+              - Effect: Allow
+                Action: [scheduler:CreateSchedule, scheduler:DeleteSchedule]
+                Resource: !Sub 'arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/agenda/*'
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt RolReloj.Arn
+                Condition:
+                  StringEquals: { 'iam:PassedToService': scheduler.amazonaws.com }
+              - Effect: Allow
+                Action: [ssm:PutParameter, ssm:DeleteParameter]
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/agenda/*'
+              # Escribe todas las credenciales, pero solo puede leer la de la app de Google
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/agenda/_app/*'
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Funcion.Arn
+
+  # ── Aviso de gasto ──
+  Presupuesto:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref LimiteUSD, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref Correo }]
+
+Outputs:
+  Cubeta: { Value: !Ref Cubeta }
+  Funcion: { Value: !GetAtt Funcion.Arn }
+  RolReloj: { Value: !GetAtt RolReloj.Arn }
+  UsuarioPanel: { Value: !Ref UsuarioPanel }

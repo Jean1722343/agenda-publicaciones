@@ -1,0 +1,92 @@
+# Agenda Publicaciones
+
+Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTube y TikTok**, con varias cuentas a la vez. Tú eliges el video, las redes y la hora; AWS lo publica solo, aunque tu computadora esté apagada.
+
+![Calendario con publicaciones de tres cuentas](docs/calendario.png)
+
+## Qué hace
+
+- **Varias cuentas**, cada una con sus propias redes y su color en el calendario.
+- **Una hora por red**: Instagram a las 7, YouTube a las 9 y TikTok mañana, con el mismo video.
+- **Un texto por red**, si el general no te sirve en alguna.
+- **Nunca publica dos veces.** Si una red no contesta, no adivina: te avisa para que lo revises.
+- **Te escribe un correo** cuando algo no sale.
+- **Sin mensualidad propia**: corre en tu cuenta de AWS y cuesta [centavos al mes](docs/costos.md).
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+  P[Panel en tu computadora] -- video y texto --> S[(S3)]
+  P -- un aviso por red --> R[EventBridge Scheduler]
+  R -- a la hora exacta --> L[Lambda]
+  S --> L
+  C[Credenciales cifradas<br>en Parameter Store] --> L
+  L --> I[Instagram]
+  L --> F[Facebook]
+  L --> Y[YouTube]
+  L --> B[Buffer] --> T[TikTok]
+```
+
+No guarda sesiones de navegador ni contraseñas: usa las API oficiales con permisos que puedes retirar cuando quieras. El detalle está en [arquitectura](docs/arquitectura.md).
+
+## Pruébalo sin configurar nada
+
+Necesitas Python 3.10 o más nuevo.
+
+```bash
+git clone https://github.com/Jean1722343/agenda-publicaciones.git
+cd agenda-publicaciones
+python -m pip install -r requirements.txt
+python -m pruebas.demo
+```
+
+Abre <http://127.0.0.1:4341>. Las cuentas son inventadas y no se publica nada.
+
+## Úsalo de verdad
+
+1. **[Instala la parte de AWS](docs/instalacion.md)**: un comando en CloudShell, unos minutos.
+2. **[Conecta tus redes](docs/conectar-cuentas.md)**: es lo que más tarda, y se hace una vez.
+3. Abre el panel con `iniciar.bat` en Windows, o con `python -m agenda`.
+
+¿Tienes muchos videos listos? Pon junto a cada `video.mp4` un `video.json` con `{"titulo": "…", "texto": "…"}` y mételos de golpe, uno por día:
+
+```bash
+python -m agenda importar CARPETA --cuenta mi-cuenta --desde 2027-01-10 --hora 19:00
+```
+
+Entran como borradores: no sale nada hasta que pulses **Agendar**.
+
+## Lo que debes saber antes
+
+- **TikTok pasa por [Buffer](https://buffer.com).** TikTok no aprueba apps hechas para subir videos a las cuentas de uno mismo. El plan gratis de Buffer alcanza para tres canales y diez publicaciones en cola por canal; aquí la cola vive en AWS, así que solo cuentan los canales.
+- **Instagram tiene que ser cuenta profesional** (creador o empresa) y estar ligada a una página de Facebook.
+- **Solo publica videos MP4**, de hasta 1 GB. En Instagram y Facebook salen como reels.
+- **Estado del proyecto**: la lógica tiene pruebas automáticas con AWS y las redes simuladas. Todavía no se ha probado de punta a punta con cuentas reales; empieza con un video que no te importe.
+
+## Documentación
+
+| | |
+|---|---|
+| [Instalación](docs/instalacion.md) | Montar AWS, conectar el panel, actualizar y desinstalar |
+| [Conectar cuentas](docs/conectar-cuentas.md) | Meta, Google y Buffer, paso a paso |
+| [Arquitectura](docs/arquitectura.md) | Cómo está hecho y por qué así |
+| [Costos](docs/costos.md) | Qué se paga y cuánto |
+| [Seguridad](docs/seguridad.md) | Dónde vive cada credencial y qué hacer si se filtra |
+
+## Desarrollo
+
+```bash
+python -m unittest discover -s pruebas -t .
+```
+
+```text
+agenda/          el panel local: servidor con la biblioteca estándar de Python y web sin librerías
+aws/             la plantilla de CloudFormation, el instalador y la función que publica
+pruebas/         pruebas y demo
+docs/            documentación
+```
+
+## Licencia
+
+[MIT](LICENSE)

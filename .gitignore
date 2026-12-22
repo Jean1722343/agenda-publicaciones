@@ -1,0 +1,9 @@
+# Datos y credenciales: nunca salen de tu computadora
+datos/
+agenda-aws.json
+*.env
+
+__pycache__/
+*.pyc
+.venv/
+*.zip

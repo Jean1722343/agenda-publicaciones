@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda Publicaciones</title>
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilos.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <aside class="lado">
+    <h1>Agenda</h1>
+    <button id="nueva" class="boton fuerte">Nueva publicación</button>
+    <nav aria-label="Secciones">
+      <a href="#calendario">Calendario</a>
+      <a href="#lista">Lista</a>
+      <a href="#cuentas">Cuentas</a>
+    </nav>
+    <section id="filtro" aria-label="Cuentas a la vista"></section>
+  </aside>
+  <main>
+    <div id="avisos" role="status"></div>
+    <div id="vista"></div>
+  </main>
+  <dialog id="dialogo"></dialog>
+  <div id="mensaje" role="status" aria-live="polite"></div>
+</body>
+</html>
