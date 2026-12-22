@@ -1,5 +1,19 @@
 # Arquitectura
 
+![Arquitectura en AWS, con los ocho pasos de una publicación](diagramas/arquitectura.svg)
+
+| Servicio | Para qué | Por qué ese |
+|---|---|---|
+| **S3** | Los videos en espera, sus textos y el estado de cada red | Barato, y su escritura condicional sirve de candado |
+| **EventBridge Scheduler** | Un aviso por publicación y red | Sale a la hora exacta y no cobra por esperar |
+| **Lambda** | La función que publica | Solo existe el rato que tarda en subir el video |
+| **Parameter Store** | Los permisos de cada red, cifrados | Gratis en su nivel estándar |
+| **SNS** | El correo cuando algo no sale | No hay que montar un servidor de correo |
+| **CloudWatch** | Registros de 14 días y una alarma si la función se cae | Viene con Lambda |
+| **Budgets** | Un correo si el gasto pasa de la mitad del límite | Evita sorpresas |
+
+Todo se crea con una sola plantilla de CloudFormation, [`aws/plantilla.yaml`](../aws/plantilla.yaml).
+
 ## El recorrido de una publicación
 
 1. El panel guarda el video y sus datos en `datos/`, en tu computadora. Eso es un **borrador**.
@@ -15,6 +29,8 @@ Ese es el camino de Instagram, Facebook y YouTube. TikTok tiene otro.
 
 ## TikTok
 
+![Los cinco pasos para programar en TikTok Studio](diagramas/tiktok.svg)
+
 Los servicios que programan en TikTok, como Buffer, son apps que TikTok auditó: guardan el video en su servidor y, a la hora, llaman a la API. Esa puerta está cerrada para una herramienta personal: las [normas de la API](https://developers.tiktok.com/doc/content-sharing-guidelines/) no aceptan utilidades para subir a cuentas propias, y lo que publica una app sin auditar queda en privado.
 
 Lo que sí tiene cualquier cuenta de creador es el programador de **TikTok Studio**. El panel lo usa así:
@@ -26,6 +42,8 @@ Lo que sí tiene cualquier cuenta de creador es el programador de **TikTok Studi
 
 A partir de ahí el video está en los servidores de TikTok, con el estado `en_red`. El panel no vuelve a preguntar si salió. Si algo falla, deja una captura de la pantalla en `datos/capturas/`.
 
+TikTok enseña formularios distintos según la cuenta: `tiktok.py` entiende el selector de fecha con campos y el que estrenó en diciembre de 2026, con botones. Las pruebas cubren los dos.
+
 El riesgo es doble: un cambio de diseño en TikTok Studio puede obligar a ajustar `tiktok.py`, y al ser una automatización no aprobada, TikTok podría limitar la cuenta.
 
 ## Por qué no publica dos veces
@@ -35,6 +53,25 @@ Es el fallo más caro de un programa así, y AWS puede entregar un mismo aviso m
 - **La reserva es atómica.** Se escribe con `If-None-Match: *`: si dos ejecuciones llegan juntas, S3 solo deja pasar a una.
 - **Se separa lo seguro de lo dudoso.** Justo antes del paso que publica, la función anota `publicando`. Un fallo anterior a ese punto se reintenta hasta tres veces; uno posterior sin respuesta clara se marca `dudosa` y lo decides tú.
 - **Una ejecución cortada no se repite.** Si se queda en `publicando`, el panel la enseña como «revisar» a los dieciséis minutos.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> borrador
+  borrador --> programada: agendar
+  programada --> borrador: no publicar
+  programada --> procesando: llega la hora
+  procesando --> publicando: justo antes de publicar
+  procesando --> error: falló antes, tras 3 intentos
+  publicando --> publicada: la red confirma
+  publicando --> en_red: TikTok la programó
+  publicando --> dudosa: sin respuesta clara
+  error --> programada: reintentar
+  dudosa --> programada: revisaste y no salió
+  dudosa --> publicada: revisaste y sí salió
+  publicada --> [*]
+  en_red --> [*]
+```
 
 | Estado | Significa |
 |---|---|
@@ -62,6 +99,26 @@ Es el fallo más caro de un programa así, y AWS puede entregar un mismo aviso m
 | `aws/funcion/publicar.py` | La función: reserva, reintentos y avisos |
 | `aws/funcion/redes.py` | Cómo se publica en cada red |
 | `aws/plantilla.yaml` | Los recursos de AWS |
+
+## Dónde se guarda cada cosa
+
+```text
+datos/                         en tu computadora, fuera de Git
+  cuentas.json                 las cuentas y el usuario de cada red
+  publicaciones/<id>.json      borradores y publicaciones
+  videos/                      los MP4
+  tiktok.json                  cómo va cada entrega a TikTok
+  navegador/<cuenta>/          la sesión de TikTok de cada cuenta
+  capturas/                    la pantalla de TikTok cuando algo falló
+
+S3                             solo lo agendado
+  publicaciones/<id>.json      lo escribe el panel
+  videos/<id>.mp4              se borra cuando ya salió en todas
+  estado/<id>/<red>.json       cómo le fue a cada red
+
+Parameter Store
+  /agenda/…                    los permisos de cada cuenta, cifrados
+```
 
 ## Decisiones
 

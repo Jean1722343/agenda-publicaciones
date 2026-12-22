@@ -17,6 +17,8 @@ export const estado = {
   periodo: localStorage.getItem('periodo') || 'mes',
   dia: new Date(),                              // el calendario enseña el mes o la semana de este día
   pestana: 'programadas',
+  red: '',                                      // el filtro por red; vacío = todas
+  forma: localStorage.getItem('forma') || 'galeria',
 };
 
 // ── Elementos ───────────────────────────────────────────────────────────────
@@ -83,6 +85,18 @@ export async function ocupado(boton, texto, accion) {
 
 export const hora = (f) => new Date(f).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
 export const dia = (f) => new Date(f).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+/** «hoy», «mañana» o el día. */
+export function cuandoCae(f) {
+  const n = Math.round((new Date(f).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  return n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : dia(f);
+}
+/** Cuánto falta: «en 3 h 12 min». */
+export function falta(f) {
+  const min = Math.max(0, Math.round((new Date(f) - Date.now()) / 60000));
+  if (min < 60) return `en ${min} min`;
+  if (min < 1440) return `en ${Math.floor(min / 60)} h ${min % 60} min`;
+  return min < 2880 ? `en ${Math.floor(min / 60)} horas` : `en ${Math.round(min / 1440)} días`;
+}
 export const mismoDia = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 
 /** Fecha → valor de <input type="datetime-local">, en la hora de esta computadora. */
@@ -98,6 +112,8 @@ export const deCampo = (valor) => `${new Date(valor).toISOString().slice(0, 19)}
 export const sePuedeAgendar = () => estado.datos.nube || estado.datos.cuentas.some((c) => c.redes.tiktok);
 export const cuentaDe = (id) => estado.datos.cuentas.find((c) => c.id === id) || { id, nombre: id, color: '#777777', redes: {} };
 export const cuentasALaVista = () => estado.datos.cuentas.filter((c) => !estado.cuenta || c.id === estado.cuenta);
+/** Las de una cuenta que además salen en la red del filtro. */
+export const filtradas = (id) => publicacionesDe(id).filter((p) => !estado.red || p.redes[estado.red]);
 export const publicacionesDe = (id) => estado.datos.publicaciones.filter((p) => !id || p.cuenta === id);
 export const primera = (p) => Object.values(p.redes).map((r) => r.cuando).sort()[0];
 export const estados = (p) => Object.values(p.redes).map((r) => r.estado.estado);
@@ -119,6 +135,13 @@ export const sellos = (p, redes = Object.keys(p.redes)) => h('span', { class: 's
   return h('span', { class: `sello ${e}`, title: texto, role: 'img', 'aria-label': texto },
     icono(r), POR_REVISAR.includes(e) && icono('alerta'), ['publicada', 'en_red'].includes(e) && icono('listo'));
 }));
+
+/** Botones para ver solo una red. */
+export const filtroRedes = (alCambiar) => h('div', { class: 'filtro-redes', role: 'group', 'aria-label': 'Ver solo una red' },
+  Object.entries(estado.datos.redes).map(([r, { nombre }]) => h('button', {
+    title: estado.red === r ? 'Ver todas las redes' : `Solo ${nombre}`, 'aria-label': `Solo ${nombre}`, 'aria-pressed': String(estado.red === r),
+    onclick: () => { estado.red = estado.red === r ? '' : r; alCambiar(); },
+  }, icono(r))));
 
 // ── Miniaturas ──────────────────────────────────────────────────────────────
 
@@ -147,10 +170,10 @@ async function sacarCuadro(archivo) {
     const listo = esperar('seeked');
     v.currentTime = v.duration / 4; // al principio suele estar en negro
     await listo;
-    const lienzo = h('canvas', { width: 180, height: 320 });
-    const escala = Math.max(180 / v.videoWidth, 320 / v.videoHeight);
+    const lienzo = h('canvas', { width: 270, height: 480 });
+    const escala = Math.max(270 / v.videoWidth, 480 / v.videoHeight);
     const [ancho, alto] = [v.videoWidth * escala, v.videoHeight * escala];
-    lienzo.getContext('2d').drawImage(v, (180 - ancho) / 2, (320 - alto) / 2, ancho, alto);
+    lienzo.getContext('2d').drawImage(v, (270 - ancho) / 2, (480 - alto) / 2, ancho, alto);
     return lienzo.toDataURL('image/jpeg', 0.8);
   } finally {
     v.removeAttribute('src');
@@ -164,8 +187,8 @@ const alVerse = new IntersectionObserver((entradas) => entradas.filter((e) => e.
   if (imagen) target.replaceChildren(h('img', { src: imagen, alt: '' }));
 }));
 
-export function miniatura(archivo) {
-  const e = h('span', { class: 'miniatura', 'data-video': archivo }, icono('video'));
+export function miniatura(archivo, clase = '') {
+  const e = h('span', { class: `miniatura ${clase}`, 'data-video': archivo }, icono('video'));
   alVerse.observe(e);
   return e;
 }

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 1000" role="img" aria-label="Agenda Publicaciones en AWS" font-family="'Amazon Ember', Arial, Helvetica, sans-serif"><defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="#232F3E"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="#DD344C"/></marker><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="#1B7742"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><rect x="40" y="350" width="255" height="490" fill="none" stroke="#5A6B86" stroke-width="1.6"/>
+<text x="52" y="373" font-size="15" fill="#5A6B86" text-anchor="start" font-weight="600">Tu computadora</text>
+<rect x="330" y="120" width="610" height="720" fill="none" stroke="#232F3E" stroke-width="1.6"/>
+<rect x="330" y="120" width="34" height="34" fill="#232F3E"/><g transform="translate(335 126) scale(.5)" fill="none" stroke="#fff" stroke-width="3.500"><path d="M12 35h25a8 8 0 0 0 1-16 13 13 0 0 0-25-2 9 9 0 0 0-1 18z"/></g>
+<text x="374" y="143" font-size="15" fill="#232F3E" text-anchor="start" font-weight="600">AWS Cloud</text>
+<rect x="355" y="175" width="560" height="640" fill="none" stroke="#00A4A6" stroke-width="1.6" stroke-dasharray="6 5"/>
+<rect x="355" y="175" width="34" height="34" fill="#00A4A6"/><g transform="translate(360 181) scale(.5)" fill="none" stroke="#fff" stroke-width="3.500"><path d="M12 6v36M12 9h24l-6 8 6 8H12"/></g>
+<text x="399" y="198" font-size="15" fill="#00A4A6" text-anchor="start" font-weight="600">Región</text>
+<rect x="1020" y="175" width="150" height="465" fill="none" stroke="#5A6B86" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="1032" y="198" font-size="15" fill="#5A6B86" text-anchor="start" font-weight="600">Redes</text>
+<path d="M215 250L215 428" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M250 450L312 450L312 280L424 280" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)" marker-start="url(#p)"/>
+<path d="M250 470L424 470" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M250 490L312 490L312 670L424 670" fill="none" stroke="#232F3E" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#p)"/>
+<path d="M490 470L624 470" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M490 280L660 280L660 434" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M490 670L660 670L660 560" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M696 470L985 470L985 285L1058 285" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M985 425L1058 425" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M985 470L985 565L1058 565" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M696 452L780 452L780 390" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M696 488L780 488L780 634" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M816 670L985 670L985 730L1058 730" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M215 800L215 915L1058 915" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M215 565L215 664" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<text x="40" y="52" font-size="28" fill="#232F3E" text-anchor="start" font-weight="700">Agenda Publicaciones en AWS</text>
+<text x="40" y="80" font-size="16" fill="#5A6B86" text-anchor="start" font-weight="400">Un video sale en cada red a su hora, con la computadora apagada</text>
+<circle cx="215" cy="325" r="13" fill="#232F3E"/>
+<text x="215" y="330" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+<circle cx="312" cy="365" r="13" fill="#232F3E"/>
+<text x="312" y="370" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">2</text>
+<text x="386" y="270" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">video</text>
+<circle cx="362" cy="470" r="13" fill="#232F3E"/>
+<text x="362" y="475" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+<text x="388" y="660" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">permisos</text>
+<circle cx="556" cy="470" r="13" fill="#232F3E"/>
+<text x="556" y="475" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">4</text>
+<circle cx="660" cy="330" r="13" fill="#232F3E"/>
+<text x="660" y="335" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">5</text>
+<text x="575" y="660" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">permisos cifrados</text>
+<circle cx="870" cy="470" r="13" fill="#232F3E"/>
+<text x="870" y="475" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">6</text>
+<circle cx="780" cy="560" r="13" fill="#232F3E"/>
+<text x="780" y="565" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">7</text>
+<circle cx="610" cy="915" r="13" fill="#232F3E"/>
+<text x="610" y="920" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">8</text>
+<text x="760" y="905" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">programado hasta 10 días antes</text>
+<rect x="183" y="148" width="64" height="64" fill="#fff"/><g transform="translate(186 151) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="15" r="7"/><path d="M9 40c1-10 7-14 15-14s14 4 15 14z"/></g>
+<text x="215" y="232" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Tú</text>
+<rect x="183" y="438" width="64" height="64" fill="#fff"/><g transform="translate(186 441) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="24" rx="2"/><path d="M18 40h12M24 33v7M21 16v10l8-5z"/></g>
+<text x="215" y="522" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Panel</text>
+<text x="215" y="540" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">127.0.0.1:4340</text>
+<text x="215" y="556" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">borradores y videos</text>
+<rect x="183" y="668" width="64" height="64" fill="#fff"/><g transform="translate(186 671) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="2"/><path d="M6 17h36M11 13h.1M15 13h.1M19 13h.1"/><path d="M19 23l10 5-10 5z"/></g>
+<text x="215" y="752" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Chrome</text>
+<text x="215" y="770" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">tu sesión de TikTok,</text>
+<text x="215" y="786" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">un perfil por cuenta</text>
+<rect x="424" y="248" width="64" height="64" fill="#7AA116"/><g transform="translate(430 254) scale(1.083)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="24" cy="13" rx="14" ry="4.5"/><path d="M10 13l4 23c.5 2 4.500 3.500 10 3.500s9.500-1.500 10-3.500l4-23M24 24l14.500 5.500c2 1 .5 3-2.500 2.500"/><circle cx="24" cy="24" r="1.800"/></g>
+<text x="456" y="332" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Amazon S3</text>
+<text x="456" y="350" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">videos, textos</text>
+<text x="456" y="366" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">y estados</text>
+<rect x="424" y="438" width="64" height="64" fill="#E7157B"/><g transform="translate(430 444) scale(1.083)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12h27v9M8 12v24h13M8 19h27M15 8v7M28 8v7"/><circle cx="31.500" cy="31.500" r="9"/><path d="M31.500 26v6l4 2.500"/></g>
+<text x="456" y="522" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">EventBridge</text>
+<text x="456" y="540" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Scheduler</text>
+<text x="456" y="558" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">un aviso por red</text>
+<rect x="424" y="638" width="64" height="64" fill="#E7157B"/><g transform="translate(430 644) scale(1.083)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11h22v8M9 11v27h12M14 18h12M14 24h7"/><rect x="24" y="27" width="16" height="12" rx="1.500"/><path d="M27.500 27v-3.500a4.500 4.500 0 0 1 9 0V27M32 32v3"/></g>
+<text x="456" y="722" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Parameter Store</text>
+<text x="456" y="740" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">Systems Manager</text>
+<rect x="628" y="438" width="64" height="64" fill="#ED7100"/><g transform="translate(634 444) scale(1.083)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 9h7l13 30h6M23.500 20L14 39H8l12.500-24"/></g>
+<text x="660" y="522" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">AWS Lambda</text>
+<text x="660" y="540" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">agenda-publicar</text>
+<rect x="748" y="258" width="64" height="64" fill="#E7157B"/><g transform="translate(754 264) scale(1.083)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9v30h32M13 32l7-9 6 5 11-15"/><circle cx="37" cy="13" r="2.500"/></g>
+<text x="780" y="342" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">CloudWatch</text>
+<text x="780" y="360" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">registros y alarma</text>
+<rect x="748" y="638" width="64" height="64" fill="#E7157B"/><g transform="translate(754 644) scale(1.083)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="24" r="4.500"/><path d="M17.500 24H29M17 21.500L30 12M17 26.500L30 36"/><circle cx="34" cy="10.500" r="4"/><circle cx="34" cy="24" r="4"/><circle cx="34" cy="37.500" r="4"/></g>
+<text x="780" y="722" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Amazon SNS</text>
+<text x="780" y="740" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">si algo no sale</text>
+<rect x="1063" y="233" width="64" height="64" fill="#fff"/><path transform="translate(1071 241) scale(2)" d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077" fill="#D6336C"/>
+<text x="1095" y="317" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Instagram</text>
+<rect x="1063" y="378" width="64" height="64" fill="#fff"/><path transform="translate(1071 386) scale(2)" d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z" fill="#1877F2"/>
+<text x="1095" y="462" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Facebook</text>
+<rect x="1063" y="518" width="64" height="64" fill="#fff"/><path transform="translate(1071 526) scale(2)" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" fill="#FF0033"/>
+<text x="1095" y="602" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">YouTube</text>
+<rect x="1063" y="708" width="64" height="64" fill="#fff"/><g transform="translate(1066 711) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="12" width="34" height="24" rx="2"/><path d="M8 14l16 12 16-12"/></g>
+<text x="1095" y="792" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Tu correo</text>
+<rect x="1063" y="873" width="64" height="64" fill="#fff"/><path transform="translate(1071 881) scale(2)" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" fill="#111111"/>
+<text x="1095" y="957" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">TikTok Studio</text>
+<circle cx="1228" cy="184" r="13" fill="#232F3E"/>
+<text x="1228" y="189" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+<text x="1255" y="189" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Eliges el video, las redes y la hora. Mientras no</text>
+<text x="1255" y="209" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">agendes, todo se queda en tu computadora.</text>
+<circle cx="1228" cy="244" r="13" fill="#232F3E"/>
+<text x="1228" y="249" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">2</text>
+<text x="1255" y="249" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Al agendar, el panel sube el video y sus datos a</text>
+<text x="1255" y="269" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">S3. De ahí lee después cómo le fue en cada red.</text>
+<circle cx="1228" cy="304" r="13" fill="#232F3E"/>
+<text x="1228" y="309" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+<text x="1255" y="309" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Crea un aviso por red en EventBridge Scheduler.</text>
+<text x="1255" y="329" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Esperar no cuesta nada.</text>
+<circle cx="1228" cy="364" r="13" fill="#232F3E"/>
+<text x="1228" y="369" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">4</text>
+<text x="1255" y="369" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">A la hora exacta, el aviso despierta a la función.</text>
+<circle cx="1228" cy="404" r="13" fill="#232F3E"/>
+<text x="1228" y="409" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">5</text>
+<text x="1255" y="409" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">La función confirma que la hora sigue siendo la</text>
+<text x="1255" y="429" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">misma, reserva la red para no publicar dos veces y</text>
+<text x="1255" y="449" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">toma el permiso cifrado.</text>
+<circle cx="1228" cy="484" r="13" fill="#232F3E"/>
+<text x="1228" y="489" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">6</text>
+<text x="1255" y="489" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Publica por la API oficial y guarda el enlace.</text>
+<text x="1255" y="509" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Cuando sale en todas, borra el video de S3.</text>
+<circle cx="1228" cy="544" r="13" fill="#232F3E"/>
+<text x="1228" y="549" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">7</text>
+<text x="1255" y="549" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Si algo falla, se registra y te llega un correo.</text>
+<text x="1255" y="569" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Lo dudoso no se repite solo: lo decides tú.</text>
+<circle cx="1228" cy="604" r="13" fill="#232F3E"/>
+<text x="1228" y="609" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">8</text>
+<text x="1255" y="609" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">TikTok va aparte: el panel llena TikTok Studio con</text>
+<text x="1255" y="629" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">tu sesión, y TikTok lo publica a la hora.</text></svg>

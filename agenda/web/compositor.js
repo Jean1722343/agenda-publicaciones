@@ -127,7 +127,7 @@ export function compositor(p, fecha) {
     if (video) {
       if (!reproductor.src.endsWith(video.archivo)) reproductor.src = `/videos/${video.archivo}#t=1`;
       zonaVideo.replaceChildren(h('div', { class: 'archivo' }, icono('video'),
-        h('div', { class: 'crece' }, h('strong', {}, video.nombre), h('small', {}, `${(video.bytes / 1048576).toFixed(1)} MB`)),
+        h('div', { class: 'crece' }, h('strong', {}, video.nombre), h('small', {}, video.bytes < 1048576 ? `${Math.ceil(video.bytes / 1024)} KB` : `${(video.bytes / 1048576).toFixed(1)} MB`)),
         ...(atendidas.length ? [] : [h('label', { class: 'boton chico tapado' }, 'Cambiar video', elegir)])));
     } else {
       zonaVideo.replaceChildren(h('label', { class: 'soltar' }, icono('video'), h('strong', {}, 'Suelta tu video aquí o elígelo'),

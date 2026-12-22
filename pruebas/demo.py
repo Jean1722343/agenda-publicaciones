@@ -5,24 +5,26 @@
 import io
 import tempfile
 from datetime import timedelta
+from pathlib import Path
 
 from agenda import modelo, servidor
 from agenda.agenda import Agenda
 from agenda.almacen import Almacen
 
-from .test_panel import MP4, NubeFalsa
+from .test_panel import NubeFalsa
 
+VIDEOS = Path(__file__).with_name("videos")
 CUENTAS = {"Café Lumbre": "#b4552d", "Taller de Bici": "#2f6fb0", "Huerto en Casa": "#4f8a3c"}
-# (cuenta, título, días desde hoy, hora, cómo está)
+# (cuenta, título, video, días desde hoy, hora, cómo está)
 PUBLICACIONES = [
-    ("cafe-lumbre", "Tres errores al moler café", -5, 9, "publicada"),
-    ("huerto-en-casa", "Albahaca que no se muere", -4, 12, "publicada"),
-    ("taller-de-bici", "Cambia una cámara sin herramientas", -2, 19, "publicada"),
-    ("cafe-lumbre", "Prensa francesa en un minuto", -1, 18, "error"),
-    ("taller-de-bici", "Cómo suena una cadena seca", 1, 19, "programada"),
-    ("huerto-en-casa", "Composta sin mal olor", 2, 12, "programada"),
-    ("cafe-lumbre", "Por qué tu espresso sale ácido", 4, 9, "programada"),
-    ("huerto-en-casa", "Qué sembrar en enero", 6, 12, "borrador"),
+    ("cafe-lumbre", "Tres errores al moler café", "moler", -5, 9, "publicada"),
+    ("huerto-en-casa", "Albahaca que no se muere", "albahaca", -4, 12, "publicada"),
+    ("taller-de-bici", "Cambia una cámara sin herramientas", "camara", -2, 19, "publicada"),
+    ("cafe-lumbre", "Prensa francesa en un minuto", "prensa", -1, 18, "error"),
+    ("taller-de-bici", "Cómo suena una cadena seca", "cadena", 1, 19, "programada"),
+    ("huerto-en-casa", "Composta sin mal olor", "composta", 2, 12, "programada"),
+    ("cafe-lumbre", "Por qué tu espresso sale ácido", "espresso", 4, 9, "programada"),
+    ("huerto-en-casa", "Qué sembrar en enero", "enero", 6, 12, "borrador"),
 ]
 
 
@@ -32,12 +34,13 @@ def preparar(carpeta):
         cuenta = agenda.guardar_cuenta({"nombre": nombre, "color": color})
         for red in modelo.REDES:
             agenda._guardar_red(cuenta["id"], red, {}, cuenta["id"].replace("-", ""), f"{cuenta['id']}-{red}")
-    for cuenta, titulo, dias, hora, como in PUBLICACIONES:
+    for cuenta, titulo, video, dias, hora, como in PUBLICACIONES:
         local = modelo.ahora().astimezone().replace(hour=hora, minute=0, second=0) + timedelta(days=dias)
         cuando, tarde = modelo.a_texto(local), modelo.a_texto(local + timedelta(hours=2))
+        contenido = (VIDEOS / f"{video}.mp4").read_bytes()
         p = agenda.guardar({
             "cuenta": cuenta, "titulo": titulo, "texto": f"{titulo}.\n\n#ejemplo",
-            "video": {**agenda.almacen.recibir_video(io.BytesIO(MP4), len(MP4)), "nombre": "ejemplo.mp4"},
+            "video": {**agenda.almacen.recibir_video(io.BytesIO(contenido), len(contenido)), "nombre": f"{video}.mp4"},
             "redes": {"instagram": {"cuando": cuando}, "tiktok": {"cuando": cuando}, "youtube": {"cuando": tarde}}})
         if como == "programada":
             agenda.agendar(p["id"])

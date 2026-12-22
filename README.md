@@ -2,11 +2,12 @@
 
 Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTube y TikTok**, con varias cuentas a la vez. Tú eliges el video, las redes y la hora; se publica solo, aunque tu computadora esté apagada.
 
-![Calendario con publicaciones de tres cuentas](docs/calendario.png)
+![Inicio: el video que sigue, los que vienen después y hasta qué día tiene videos cada cuenta](docs/inicio.png)
 
 ## Qué hace
 
-- **Varias cuentas, cada una aparte.** Eliges una a la izquierda y todo el panel enseña solo lo suyo; en «Todas» las ves juntas.
+- **Varias cuentas, cada una aparte.** Eliges una a la izquierda y todo el panel enseña solo lo suyo y toma su color; en «Todas» las ves juntas.
+- **Sabes cuándo te faltan videos.** Inicio dice qué sale después y hasta qué día tiene contenido cada cuenta.
 - **Vista previa** de cómo queda en cada red antes de agendar.
 - **Una hora por red**: Instagram a las 7, YouTube a las 9 y TikTok mañana, con el mismo video.
 - **Un texto por red**, si el general no te sirve en alguna.
@@ -14,22 +15,15 @@ Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTu
 - **Te escribe un correo** cuando algo no sale.
 - **Sin mensualidades ni servicios de terceros**: corre en tu computadora y en tu cuenta de AWS, y cuesta [centavos al mes](docs/costos.md).
 
-![Crear una publicación, con la vista previa al lado](docs/crear.png)
+| Calendario de todas las cuentas | Crear, con la vista previa al lado |
+|---|---|
+| ![Calendario del mes con tres cuentas](docs/calendario.png) | ![Formulario para crear una publicación](docs/crear.png) |
+
+Cada pantalla se explica en la [guía del panel](docs/panel.md).
 
 ## Cómo funciona
 
-```mermaid
-flowchart LR
-  P[Panel en tu computadora] -- video y texto --> S[(S3)]
-  P -- un aviso por red --> R[EventBridge Scheduler]
-  R -- a la hora exacta --> L[Lambda]
-  S --> L
-  C[Credenciales cifradas<br>en Parameter Store] --> L
-  L --> I[Instagram]
-  L --> F[Facebook]
-  L --> Y[YouTube]
-  P -- tu sesión de Chrome --> T[TikTok Studio,<br>que publica a la hora]
-```
+[![Arquitectura en AWS: del panel a S3 y EventBridge Scheduler, que despierta a Lambda para publicar en Instagram, Facebook y YouTube](docs/diagramas/arquitectura.svg)](docs/arquitectura.md)
 
 Instagram, Facebook y YouTube van por sus API oficiales, con permisos que puedes retirar cuando quieras. TikTok va por su propio programador web. Ninguna contraseña pasa por el panel. El detalle está en [arquitectura](docs/arquitectura.md).
 
@@ -65,17 +59,20 @@ Entran como borradores: no sale nada hasta que pulses **Agendar**.
 - **TikTok se programa con tu computadora.** Su API no aprueba apps hechas para subir videos a las cuentas de uno mismo, así que el panel abre un Chrome y llena TikTok Studio por ti. TikTok deja programar hasta diez días antes: lo más lejano espera en el panel y se entrega cuando le toca. Es automatizar su página y no una vía oficial: puede romperse si cambian el diseño, y TikTok podría limitar la cuenta. [Más detalle](docs/arquitectura.md#tiktok).
 - **Instagram tiene que ser cuenta profesional** (creador o empresa) y estar ligada a una página de Facebook.
 - **Solo publica videos MP4**, de hasta 1 GB. En Instagram y Facebook salen como reels.
-- **Estado del proyecto**: la lógica tiene pruebas automáticas con AWS y las redes simuladas, y TikTok se prueba con un Chrome real contra una copia de su formulario. Todavía no se ha probado de punta a punta con cuentas reales; empieza con un video que no te importe.
+- **Facebook e Instagram exigen una app de Meta publicada** para que todos vean lo que sube. Mientras siga «sin publicar», un video puede salir y verlo solo tú. [Cómo se publica](docs/conectar-cuentas.md#publica-la-app).
+- **Estado del proyecto**: probado con cuentas reales en las cuatro redes en diciembre de 2026. Además tiene pruebas automáticas con AWS y las redes simuladas, y TikTok se prueba con un Chrome real contra una copia de su formulario. Empieza con un video que no te importe.
 
 ## Documentación
 
 | | |
 |---|---|
+| [Guía del panel](docs/panel.md) | Qué hace cada pantalla y qué significa cada estado |
 | [Instalación](docs/instalacion.md) | Montar AWS, conectar el panel, actualizar y desinstalar |
 | [Conectar cuentas](docs/conectar-cuentas.md) | Meta, YouTube y TikTok, paso a paso |
-| [Arquitectura](docs/arquitectura.md) | Cómo está hecho y por qué así |
+| [Arquitectura](docs/arquitectura.md) | Diagramas, cómo está hecho y por qué así |
 | [Costos](docs/costos.md) | Qué se paga y cuánto |
 | [Seguridad](docs/seguridad.md) | Dónde vive cada credencial y qué hacer si se filtra |
+| [Privacidad](docs/privacidad.md) | Qué datos usa y con quién se comparten |
 
 ## Desarrollo
 
@@ -87,7 +84,7 @@ python -m unittest discover -s pruebas -t .
 agenda/          el panel local: servidor con la biblioteca estándar de Python y web sin librerías
 aws/             la plantilla de CloudFormation, el instalador y la función que publica
 pruebas/         pruebas y demo
-docs/            documentación
+docs/            documentación; los diagramas se dibujan con docs/diagramas/dibujar.py
 ```
 
 ## Licencia

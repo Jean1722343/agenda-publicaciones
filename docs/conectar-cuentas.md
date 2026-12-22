@@ -16,6 +16,11 @@ Se conectan juntos, con un solo token que no caduca.
 4. Pulsa **Generar token**, elige la app, caducidad **Nunca** y estos permisos:
    `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `business_management`, `instagram_basic`, `instagram_content_publish`.
 
+<a id="publica-la-app"></a>
+**Publica la app.** Mientras diga «Sin publicar» (*Unpublished*), lo que sube puede verlo solo quien tiene un rol en ella. En *App settings → Basic* pon la dirección de una política de privacidad ([la de este proyecto](privacidad.md) sirve de base para la tuya), guarda y pulsa **Publish**.
+
+**Compruébalo**: después del primer video, abre su enlace en una ventana de incógnito. Si ahí no se ve, tus seguidores tampoco lo ven, aunque a ti sí te aparezca.
+
 **En el panel**: Conectar → pega el token → elige la página. Para la siguiente cuenta usa el mismo token y elige otra página.
 
 ## YouTube

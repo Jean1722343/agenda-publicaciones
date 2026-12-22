@@ -1,13 +1,14 @@
 // Panel de Agenda Publicaciones. Sin librerías: el estado vive en `base.js` y cada vista se vuelve a pintar.
-import { $, api, avatar, cuentaDe, cuentasALaVista, estado, grupoDe, h, mensaje, publicacionesDe } from './base.js';
+import { $, api, avatar, cuandoCae, cuentaDe, cuentasALaVista, estado, grupoDe, h, hora, mensaje, primera, publicacionesDe } from './base.js';
 import { cambios, compositor } from './compositor.js';
 import { bienvenida, cuentas, formularioCuenta } from './cuentas.js';
 import { icono } from './iconos.js';
+import { inicio } from './inicio.js';
 import { calendario, contenido } from './vistas.js';
 
-const VISTAS = { calendario, contenido, cuentas };
-const NOMBRES = { calendario: 'Calendario', contenido: 'Contenido', cuentas: 'Cuentas y redes' };
-let ultima = '#calendario'; // a dónde se vuelve al cerrar una publicación
+const VISTAS = { inicio, calendario, contenido, cuentas };
+const NOMBRES = { inicio: 'Inicio', calendario: 'Calendario', contenido: 'Contenido', cuentas: 'Cuentas y redes' };
+let ultima = '#inicio'; // a dónde se vuelve al cerrar una publicación
 
 function ruta() {
   const [camino, consulta] = location.hash.slice(1).split('?');
@@ -23,6 +24,9 @@ export function pintar() {
   if (estado.cuenta && !estado.datos.cuentas.some((c) => c.id === estado.cuenta)) estado.cuenta = '';
   pintarLado(seccion);
   pintarAvisos();
+  // Todo el panel toma el color de la cuenta que se está viendo.
+  document.body.classList.toggle('de-cuenta', !!estado.cuenta);
+  document.body.style.setProperty('--cuenta', estado.cuenta ? cuentaDe(estado.cuenta).color : null);
 
   const publicacion = seccion === 'editar' && estado.datos.publicaciones.find((p) => p.id === ident);
   const componer = estado.datos.cuentas.length > 0 && (seccion === 'crear' || publicacion);
@@ -32,7 +36,7 @@ export function pintar() {
     const dia = consulta.get('dia');
     $('#vista').replaceChildren(compositor(publicacion || null, dia ? new Date(`${dia}T12:00`) : null));
   } else {
-    $('#vista').replaceChildren(...[!estado.datos.cuentas.length ? bienvenida() : (VISTAS[seccion] || calendario)()].flat());
+    $('#vista').replaceChildren(...[!estado.datos.cuentas.length ? bienvenida() : (VISTAS[seccion] || inicio)()].flat());
   }
 }
 
@@ -60,7 +64,7 @@ function pintarLado(seccion) {
     const suyas = publicacionesDe(id);
     const mal = suyas.filter((p) => grupoDe(p) === 'revisar').length;
     return h('button', { class: 'cuenta-lado', 'aria-pressed': String(estado.cuenta === id), onclick: () => verCuenta(id) },
-      dibujo, h('span', { class: 'crece' }, nombre),
+      dibujo, h('span', { class: 'crece' }, nombre, id && h('small', { class: 'una-linea' }, proxima(suyas))),
       mal > 0 && h('span', { class: 'cuantas mal', title: `${mal} por revisar`, 'aria-label': `${mal} por revisar` }, String(mal)));
   };
   $('#cuentas-lado').replaceChildren(...[
@@ -69,8 +73,13 @@ function pintarLado(seccion) {
     h('button', { class: 'cuenta-lado agregar-cuenta', onclick: () => formularioCuenta() }, h('span', { class: 'avatar hueco' }, icono('mas')), 'Agregar cuenta'),
   ].filter(Boolean));
   $('#menu').replaceChildren(...Object.entries(NOMBRES).map(([id, nombre]) => h('a', {
-    href: `#${id}`, 'aria-current': id === seccion || (id === 'calendario' && !seccion) ? 'page' : null,
+    href: `#${id}`, 'aria-current': id === seccion || (id === 'inicio' && !seccion) ? 'page' : null,
   }, icono(id), nombre)));
+}
+
+function proxima(suyas) {
+  const sigue = suyas.filter((p) => grupoDe(p) === 'programadas').map(primera).filter((c) => new Date(c) > new Date()).sort()[0];
+  return sigue ? `Sale ${cuandoCae(sigue)}, ${hora(sigue)}` : 'Nada programado';
 }
 
 function verCuenta(id) {

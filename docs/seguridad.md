@@ -1,5 +1,7 @@
 # Seguridad
 
+![Quién puede leer cada credencial: el panel escribe los permisos y solo la función los lee](diagramas/seguridad.svg)
+
 ## Dónde vive cada cosa
 
 | Qué | Dónde | Quién lo lee |

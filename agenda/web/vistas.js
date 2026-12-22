@@ -1,5 +1,5 @@
 // El calendario y la lista de contenido.
-import { api, avatar, cuentaDe, cuentasALaVista, dia, estado, grupoDe, h, hora, mensaje, miniatura, mismoDia, primera, publicacionesDe, sellos, sePuedeAgendar } from './base.js';
+import { api, avatar, cuandoCae, cuentaDe, cuentasALaVista, dia, estado, filtradas, filtroRedes, grupoDe, h, hora, mensaje, miniatura, mismoDia, primera, sellos, sePuedeAgendar } from './base.js';
 import { icono } from './iconos.js';
 import { cargar, pintar } from './app.js';
 
@@ -25,7 +25,7 @@ export function calendario() {
   }, nombre);
 
   // Las redes que salen en el mismo minuto se juntan en una sola cita.
-  const citas = publicacionesDe(estado.cuenta).flatMap((p) => Object.entries(Object.groupBy(Object.keys(p.redes), (r) => `${p.redes[r].cuando.slice(0, 16)}Z`))
+  const citas = filtradas(estado.cuenta).flatMap((p) => Object.entries(Object.groupBy(Object.keys(p.redes).filter((r) => !estado.red || r === estado.red), (r) => `${p.redes[r].cuando.slice(0, 16)}Z`))
     .map(([cuando, redes]) => ({ p, cuando, redes }))).sort((a, b) => a.cuando.localeCompare(b.cuando));
 
   const celda = (d) => {
@@ -39,7 +39,7 @@ export function calendario() {
     ? `${inicio.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })} – ${mover(inicio, 6).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}`
     : uno.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
   return [
-    h('div', { class: 'barra' }, h('h2', {}, titulo),
+    h('div', { class: 'barra' }, h('h2', {}, titulo), filtroRedes(pintar),
       h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Periodo' }, periodo('semana', 'Semana'), periodo('mes', 'Mes')),
       h('button', { class: 'boton', onclick: ir(0) }, 'Hoy'),
       h('button', { class: 'boton cuadro', 'aria-label': semana ? 'Semana anterior' : 'Mes anterior', onclick: ir(-1) }, icono('izquierda')),
@@ -51,7 +51,7 @@ export function calendario() {
 
 function cita({ p, cuando, redes }) {
   const c = cuentaDe(p.cuenta);
-  return h('a', { class: `cita ${grupoDe(p)}`, href: `#editar/${p.id}`, title: `${c.nombre}: ${p.titulo}` },
+  return h('a', { class: `cita ${grupoDe(p)}`, href: `#editar/${p.id}`, title: `${c.nombre}: ${p.titulo}`, color: c.color },
     miniatura(p.video.archivo),
     h('span', { class: 'cita-texto' },
       h('span', { class: 'cita-hora' }, !estado.cuenta && avatar(c, 'mini'), hora(cuando)),
@@ -68,13 +68,18 @@ const PESTANAS = {
 };
 
 export function contenido() {
-  const todas = publicacionesDe(estado.cuenta);
+  const todas = filtradas(estado.cuenta);
   const [, vacio] = PESTANAS[estado.pestana];
   const signo = estado.pestana === 'publicadas' ? -1 : 1;
   const grupos = cuentasALaVista().map((c) => [c, todas.filter((p) => p.cuenta === c.id && grupoDe(p) === estado.pestana)
     .sort((a, b) => signo * primera(a).localeCompare(primera(b)))]).filter(([, ps]) => ps.length);
+  const forma = (id, nombre) => h('button', {
+    'aria-pressed': String(estado.forma === id),
+    onclick: () => { estado.forma = id; localStorage.setItem('forma', id); pintar(); },
+  }, nombre);
   return [
-    h('h2', {}, 'Contenido'),
+    h('div', { class: 'barra' }, h('h2', {}, 'Contenido'), filtroRedes(pintar),
+      h('div', { class: 'segmentos', role: 'group', 'aria-label': 'Forma' }, forma('galeria', 'Galería'), forma('lista', 'Lista'))),
     h('div', { class: 'pestanas', role: 'group', 'aria-label': 'Estado' }, Object.entries(PESTANAS).map(([id, [nombre]]) => {
       const n = todas.filter((p) => grupoDe(p) === id).length;
       return h('button', { 'aria-pressed': String(id === estado.pestana), onclick: () => { estado.pestana = id; pintar(); } },
@@ -85,11 +90,15 @@ export function contenido() {
         h('h3', { class: 'crece' }, estado.cuenta ? 'Nada de esto sale hasta que lo agendes' : c.nombre),
         estado.pestana === 'borradores' && h('button', { class: 'boton', disabled: !sePuedeAgendar(), onclick: (e) => agendarTodo(e.currentTarget, c, ps) },
           ps.length === 1 ? 'Agendar el borrador' : `Agendar los ${ps.length} borradores`)),
-      ps.map(fila))) : [h('div', { class: 'vacio' }, icono('contenido'), h('p', { class: 'suave' }, vacio))]),
+      estado.forma === 'galeria' ? h('div', { class: 'galeria' }, ps.map(tarjeta)) : ps.map(fila))) : [h('div', { class: 'vacio' }, icono('contenido'), h('p', { class: 'suave' }, vacio))]),
   ];
 }
 
-const fila = (p) => h('a', { class: 'fila', href: `#editar/${p.id}` }, miniatura(p.video.archivo),
+const tarjeta = (p) => h('a', { class: 'tarjeta', href: `#editar/${p.id}` },
+  h('span', { class: 'cartel' }, miniatura(p.video.archivo, 'llena'), sellos(p)),
+  h('strong', {}, p.titulo), h('small', {}, `${cuandoCae(primera(p))}, ${hora(primera(p))}`));
+
+export const fila = (p) => h('a', { class: 'fila', href: `#editar/${p.id}` }, miniatura(p.video.archivo),
   h('span', { class: 'crece' }, h('strong', {}, p.titulo), h('small', { class: 'una-linea' }, p.texto)),
   sellos(p), h('span', { class: 'cuando' }, dia(primera(p)), h('small', {}, hora(primera(p)))));
 
