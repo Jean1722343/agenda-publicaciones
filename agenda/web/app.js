@@ -296,8 +296,8 @@ function conectarTikTok(c) {
     alEnviar: async () => {
       await api('POST', `/api/cuentas/${c.id}/tiktok/abrir`);
       abrir({
-        titulo: 'Inicia sesión en la otra ventana', boton: 'Ya entré',
-        cuerpo: h('p', {}, 'Cuando veas tu cuenta de TikTok, vuelve aquí. El panel mirará el nombre de usuario y cerrará esa ventana.'),
+        titulo: 'Inicia sesión en la otra ventana', boton: 'Ya entré y la cerré',
+        cuerpo: h('p', {}, 'Cuando veas tu cuenta de TikTok, cierra esa ventana y vuelve aquí. El panel la abrirá un momento para leer el nombre de usuario.'),
         alEnviar: async () => {
           await api('POST', `/api/cuentas/${c.id}/tiktok`);
           cerrar();

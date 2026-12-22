@@ -10,7 +10,7 @@ import re
 import time
 from datetime import timedelta
 
-from .navegador import Navegador, SinNavegador
+from .navegador import Navegador, SinNavegador, abrir_normal
 
 SITIO = "https://www.tiktok.com"
 VENTANA = timedelta(days=9, hours=12)     # TikTok acepta diez días; se deja un margen
@@ -54,18 +54,14 @@ def usuario(nav):
 
 def abrir_sesion(perfil):
     """Abre la página de inicio de sesión y deja la ventana para que entres tú."""
-    nav = Navegador(perfil, f"{SITIO}/login")
-    nav.ws.close()
+    abrir_normal(perfil, f"{SITIO}/login")
 
 
 def leer_sesion(perfil):
-    """Mira quién inició sesión en ese perfil y cierra la ventana."""
+    """Mira quién inició sesión en ese perfil. La ventana donde entró tiene que estar cerrada."""
     nav = Navegador(perfil, f"{SITIO}/tiktokstudio/upload")
     try:
-        quien = usuario(nav)
-        if quien:
-            nav.propio = True  # la ventana de inicio de sesión ya cumplió
-        return quien
+        return usuario(nav)
     finally:
         nav.cerrar()
 

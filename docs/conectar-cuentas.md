@@ -35,7 +35,7 @@ No necesita AWS. La cuenta tiene que ser de creador o de empresa, que son las qu
 
 1. En el panel: Conectar → **Abrir TikTok**. Se abre un Chrome aparte, solo para esa cuenta.
 2. Inicia sesión ahí con el TikTok correcto.
-3. Vuelve al panel y pulsa **Ya entré**. Revisa que el usuario sea el que esperabas.
+3. Cierra esa ventana, vuelve al panel y pulsa **Ya entré y la cerré**. Revisa que el usuario sea el que esperabas.
 
 Repite con cada cuenta: cada una guarda su sesión en su propio perfil. Si TikTok la cierra, el panel te lo dice y la abres otra vez.
 

@@ -33,6 +33,17 @@ def ruta_chrome():
     return ruta
 
 
+def abrir_normal(perfil, direccion):
+    """Abre un Chrome común, sin control desde fuera, para que la persona inicie sesión.
+
+    Google rechaza el inicio de sesión en un Chrome controlado por un programa.
+    """
+    perfil = Path(perfil)
+    perfil.mkdir(parents=True, exist_ok=True)
+    subprocess.Popen([ruta_chrome(), f"--user-data-dir={perfil.resolve()}", "--no-first-run",
+                      "--no-default-browser-check", direccion], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 class Navegador:
     """Una pestaña de Chrome con el perfil de una cuenta. Si ese Chrome ya estaba abierto, se conecta a él."""
 
@@ -65,6 +76,8 @@ class Navegador:
             return None
 
     def _lanzar(self):
+        if (self.perfil / "lockfile").exists():  # en Windows existe mientras ese Chrome está abierto
+            raise SinNavegador("Cierra primero la ventana de Chrome de esa cuenta")
         (self.perfil / "DevToolsActivePort").unlink(missing_ok=True)
         opciones = ["--remote-debugging-port=0", f"--user-data-dir={self.perfil.resolve()}", "--no-first-run",
                     "--no-default-browser-check", "--window-size=1280,950"]
