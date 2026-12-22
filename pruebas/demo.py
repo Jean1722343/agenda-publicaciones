@@ -33,7 +33,7 @@ def preparar(carpeta):
         for red in modelo.REDES:
             agenda._guardar_red(cuenta["id"], red, {}, cuenta["id"].replace("-", ""), f"{cuenta['id']}-{red}")
     for cuenta, titulo, dias, hora, como in PUBLICACIONES:
-        local = modelo.ahora().astimezone().replace(hour=hora, minute=0) + timedelta(days=dias)
+        local = modelo.ahora().astimezone().replace(hour=hora, minute=0, second=0) + timedelta(days=dias)
         cuando, tarde = modelo.a_texto(local), modelo.a_texto(local + timedelta(hours=2))
         p = agenda.guardar({
             "cuenta": cuenta, "titulo": titulo, "texto": f"{titulo}.\n\n#ejemplo",

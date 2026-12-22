@@ -73,5 +73,5 @@ Es el fallo más caro de un programa así, y AWS puede entregar un mismo aviso m
 
 1. En `redes.py`, escribe una función que reciba `(trabajo, credencial)`, llame a `trabajo.antes_de_publicar()` justo antes del paso sin vuelta atrás y devuelva `{"id", "enlace"}`. Agrégala a `PUBLICAR` y a `COMPROBAR`.
 2. En `modelo.py`, ponla en `REDES` con su límite de texto.
-3. En `conexiones.py` y `app.js`, el paso para conectarla.
+3. En `conexiones.py` y `web/cuentas.js`, el paso para conectarla.
 4. Agrega su prueba en `pruebas/test_funcion.py`.

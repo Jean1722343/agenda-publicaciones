@@ -6,12 +6,15 @@ Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTu
 
 ## Qué hace
 
-- **Varias cuentas**, cada una con sus propias redes y su color en el calendario.
+- **Varias cuentas, cada una aparte.** Eliges una a la izquierda y todo el panel enseña solo lo suyo; en «Todas» las ves juntas.
+- **Vista previa** de cómo queda en cada red antes de agendar.
 - **Una hora por red**: Instagram a las 7, YouTube a las 9 y TikTok mañana, con el mismo video.
 - **Un texto por red**, si el general no te sirve en alguna.
 - **Nunca publica dos veces.** Si una red no contesta, no adivina: te avisa para que lo revises.
 - **Te escribe un correo** cuando algo no sale.
 - **Sin mensualidades ni servicios de terceros**: corre en tu computadora y en tu cuenta de AWS, y cuesta [centavos al mes](docs/costos.md).
+
+![Crear una publicación, con la vista previa al lado](docs/crear.png)
 
 ## Cómo funciona
 
