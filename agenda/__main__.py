@@ -62,6 +62,11 @@ def repartir(args):
             orden = ["schtasks", "/Create", "/F", "/SC", "HOURLY", "/TN", TAREA, "/TR", f'"{python}" "{guion}"']
         if subprocess.run(orden).returncode:
             raise Invalido("Windows no aceptó el cambio")
+        if args.cada_hora:  # de fábrica no corre con batería ni recupera la hora en que estuvo apagada
+            subprocess.run(["powershell", "-NoProfile", "-Command",
+                            f"Set-ScheduledTask -TaskName '{TAREA}' -Settings (New-ScheduledTaskSettingsSet "
+                            "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable) | Out-Null"],
+                           check=True)
         return
     print(f"{Reparto(Agenda(Almacen(DATOS))).pasada()} videos programados en TikTok")
 
