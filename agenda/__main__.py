@@ -89,7 +89,8 @@ def importar(args):
             recibido = agenda.almacen.recibir_video(f, video.stat().st_size)
         cuando = a_texto((dia + timedelta(days=creados)).astimezone())  # la hora local de esta computadora
         agenda.guardar({"cuenta": args.cuenta, "titulo": datos["titulo"], "texto": datos["texto"],
-                        "video": {**recibido, "nombre": video.name}, "ia": cuenta["ia"], "ninos": cuenta["ninos"],
+                        "video": {**recibido, "nombre": video.name}, "ia": cuenta["ia"],
+                        "ia_tiktok": cuenta.get("ia_tiktok", cuenta["ia"]), "ninos": cuenta["ninos"],
                         "redes": {red: {"cuando": cuando} for red in args.redes.split(",")}})
         creados += 1
     print(f"{creados} borradores creados. Revísalos y agéndalos en el panel.")

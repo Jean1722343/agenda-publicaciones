@@ -70,7 +70,7 @@ class Reparto:
                 tiktok.programar(
                     self.almacen.perfil(p["cuenta"]), sesion["usuario"],
                     self.almacen.ruta_video(p["video"]["archivo"]), destino["texto"] or p["texto"],
-                    modelo.a_fecha(destino["cuando"]).astimezone(), p["ia"],
+                    modelo.a_fecha(destino["cuando"]).astimezone(), p.get("ia_tiktok", p["ia"]),
                     lambda: self.almacen.poner_estado_tiktok(ident, {"estado": "publicando"}),
                     self.almacen.carpeta / "capturas" / f"{ident}.png")
                 resultado = {"estado": "en_red"}

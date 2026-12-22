@@ -142,7 +142,7 @@ class TikTok(Base):
             if self.falla:
                 raise self.falla.pop(0)
             antes()
-            self.subidas.append((usuario, texto, cuando))
+            self.subidas.append((usuario, texto, cuando, ia))
         for p in (mock.patch.object(tiktok, "programar", programar),
                   mock.patch("agenda.reparto.CERROJO", 0)):  # un panel abierto no debe frenar las pruebas
             p.start()
@@ -162,6 +162,13 @@ class TikTok(Base):
         self.agendada()
         self.assertEqual(self.reparto.pasada(), 1)
         self.assertEqual(self.estado(), "en_red")
+
+    def test_la_etiqueta_de_ia_se_decide_aparte(self):
+        for datos in ({"ia": True}, {"ia": True, "ia_tiktok": False}):
+            p = self.agenda.guardar({**self.datos(redes={"tiktok": {"cuando": en(60)}}), **datos})
+            self.agenda.agendar(p["id"])
+            self.reparto.pasada()
+        self.assertEqual([s[3] for s in self.subidas], [True, False])
 
     def test_no_se_sube_dos_veces(self):
         self.agendada()

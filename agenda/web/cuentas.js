@@ -61,7 +61,8 @@ export function formularioCuenta(c) {
     titulo: c ? 'Editar cuenta' : 'Agregar cuenta', boton: 'Guardar',
     cuerpo: [campo('Nombre', 'nombre', { value: c?.nombre || '', maxlength: 60 }),
       campo('Color', 'color', { type: 'color', value: c?.color || '#1f6fe0' }),
-      interruptor('Sus videos están hechos con IA', 'Cada red les pone su etiqueta de contenido con IA.', { name: 'ia', checked: !!c?.ia }),
+      interruptor('Sus videos están hechos con IA', 'Instagram y YouTube les ponen su etiqueta.', { name: 'ia', checked: !!c?.ia }),
+      interruptor('Etiqueta de IA en TikTok', 'TikTok la pide si algo hecho con IA parece real.', { name: 'ia_tiktok', checked: !!(c?.ia_tiktok ?? c?.ia) }),
       interruptor('Sus videos son para niños', 'YouTube obliga a declararlo y quita los comentarios.', { name: 'ninos', checked: !!c?.ninos })],
     izquierda: c && h('button', {
       class: 'boton borrar izquierda', type: 'button', onclick: async () => {
@@ -70,7 +71,7 @@ export function formularioCuenta(c) {
       },
     }, 'Borrar'),
     alEnviar: async (d) => {
-      await api(c ? 'PUT' : 'POST', c ? `/api/cuentas/${c.id}` : '/api/cuentas', { ...d, ia: !!d.ia, ninos: !!d.ninos });
+      await api(c ? 'PUT' : 'POST', c ? `/api/cuentas/${c.id}` : '/api/cuentas', { ...d, ia: !!d.ia, ia_tiktok: !!d.ia_tiktok, ninos: !!d.ninos });
       cerrar();
       await cargar();
     },

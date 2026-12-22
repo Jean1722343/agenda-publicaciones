@@ -63,6 +63,7 @@ def cuenta(datos, anterior=None):
         "nombre": nombre[:60],
         "color": color,
         "ia": bool(datos.get("ia")),        # valores con los que nace cada publicación de esta cuenta
+        "ia_tiktok": bool(datos.get("ia_tiktok", datos.get("ia"))),
         "ninos": bool(datos.get("ninos")),
         "redes": anterior["redes"] if anterior else {},
     }
@@ -106,6 +107,7 @@ def publicacion(datos, cuentas, anterior=None):
         "video": {"archivo": video["archivo"], "nombre": str(video.get("nombre", ""))[:120],
                   "bytes": int(video.get("bytes") or 0)},
         "ia": bool(datos.get("ia")),
+        "ia_tiktok": bool(datos.get("ia_tiktok", datos.get("ia"))),  # TikTok se decide aparte
         "ninos": bool(datos.get("ninos")),
         "redes": redes,
     }

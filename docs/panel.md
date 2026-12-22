@@ -44,7 +44,7 @@ Todo lo que hay, en galería o en lista:
 2. Suelta el video: MP4 vertical, de hasta 1 GB.
 3. Escribe el título (solo se ve en YouTube) y el texto. Con los logos puedes poner **un texto distinto en una red**.
 4. Elige día y hora. Con **Una hora distinta por red**, cada una lleva la suya.
-5. Marca **Hecho con IA** o **Para niños** si corresponde. Cada cuenta puede traerlo marcado de inicio.
+5. Marca **Hecho con IA** (TikTok tiene su propio interruptor) o **Para niños** si corresponde. Cada cuenta puede traerlo marcado de inicio.
 6. **Guardar borrador** no publica nada. **Agendar** la deja lista.
 
 Cambiar la hora o el texto después es igual: ábrela, corrige y vuelve a agendar.

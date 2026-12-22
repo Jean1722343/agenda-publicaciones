@@ -47,6 +47,7 @@ export function compositor(p, fecha) {
     },
   });
   const ia = h('input', { type: 'checkbox', role: 'switch', checked: !!p?.ia, onchange: tocar });
+  const iaTiktok = h('input', { type: 'checkbox', role: 'switch', checked: !!(p?.ia_tiktok ?? p?.ia), onchange: tocar });
   const ninos = h('input', { type: 'checkbox', role: 'switch', checked: !!p?.ninos, onchange: tocar });
 
   // ── Cuenta y redes ──
@@ -64,7 +65,7 @@ export function compositor(p, fecha) {
         texto: porRed[red]?.texto ?? (previa?.texto || ''),
       };
     }
-    if (porDefecto) { ia.checked = c.ia; ninos.checked = c.ninos; }
+    if (porDefecto) { ia.checked = c.ia; iaTiktok.checked = c.ia_tiktok ?? c.ia; ninos.checked = c.ninos; }
     separar.checked = Object.values(porRed).some((f) => f.propia);
     pintarTodo();
   }
@@ -228,7 +229,7 @@ export function compositor(p, fecha) {
   // ── Guardar y agendar ──
   async function guardar() {
     if (!video) throw new Error('Falta el video');
-    const d = { cuenta: cuenta.id, titulo: titulo.value, texto: texto.value, video, ia: ia.checked, ninos: ninos.checked, redes: {} };
+    const d = { cuenta: cuenta.id, titulo: titulo.value, texto: texto.value, video, ia: ia.checked, ia_tiktok: iaTiktok.checked, ninos: ninos.checked, redes: {} };
     for (const red of activas()) {
       const f = porRed[red];
       if (!f.cuando) throw new Error(`Falta la hora de ${REDES[red].nombre}`);
@@ -277,7 +278,8 @@ export function compositor(p, fecha) {
         h('div', { class: 'campo' }, 'Texto', solapas, zonaTexto, contador)),
       editables().length > 0 && seccion('Cuándo', h('label', { class: 'campo' }, 'Día y hora', general),
         h('label', { class: 'interruptor' }, h('span', {}, 'Una hora distinta por red'), separar), zonaHoras),
-      seccion('Etiquetas', h('label', { class: 'interruptor' }, h('span', {}, 'Hecho con IA', h('small', {}, 'La red le pone su etiqueta.')), ia),
+      seccion('Etiquetas', h('label', { class: 'interruptor' }, h('span', {}, 'Hecho con IA', h('small', {}, 'Etiqueta en Instagram y YouTube.')), ia),
+        h('label', { class: 'interruptor' }, h('span', {}, 'Hecho con IA en TikTok', h('small', {}, 'TikTok la pide si algo hecho con IA parece real.')), iaTiktok),
         h('label', { class: 'interruptor' }, h('span', {}, 'Para niños', h('small', {}, 'Solo lo usa YouTube, y quita los comentarios.')), ninos))),
     h('aside', { class: 'previa', 'aria-label': 'Vista previa' }, h('div', { class: 'barra' }, h('h3', { class: 'crece' }, 'Vista previa'), verRedes), pantalla),
     h('div', { class: 'pie fijo' }, error,
