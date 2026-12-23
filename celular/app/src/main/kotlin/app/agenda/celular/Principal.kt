@@ -7,31 +7,32 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Outline
-import android.graphics.Typeface
+import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.text.SpannableString
 import android.text.format.DateUtils
+import android.text.style.ForegroundColorSpan
+import android.util.LruCache
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
+import java.text.SimpleDateFormat
 import java.util.concurrent.Executors
 
 /** La única pantalla: arriba el que toca, listo para publicar; abajo los que siguen y los que ya salieron. */
@@ -39,24 +40,34 @@ class Principal : Activity() {
     private lateinit var biblioteca: Biblioteca
     private lateinit var hoja: LinearLayout
     private lateinit var rollo: ScrollView
+    private lateinit var barra: LinearLayout
     private val aparte = Executors.newSingleThreadExecutor()
     private val internet = Executors.newSingleThreadExecutor()
     private var elegida: String? = null
     private var enTikTok: String? = null  // el que se mandó a TikTok y falta saber si salió
-    private var pregunta: AlertDialog? = null
+    private var pintado: Any? = null      // lo que ya está en pantalla, para no redibujar bajo el dedo
+    private var todosLosPublicados = false
+    private val imagenes = object : LruCache<String, Bitmap>(48 shl 20) { override fun sizeOf(k: String, b: Bitmap) = b.byteCount }
+    private var filtro: String? = null    // el @ que se está viendo; null son todas
 
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
         biblioteca = Biblioteca.de(this)
         enTikTok = getPreferences(MODE_PRIVATE).getString("en_tiktok", null)
-        hoja = columna().apply { setPadding(dp(16), dp(12), dp(16), dp(28)) }
+        hoja = columna().apply { setPadding(dp(16), dp(10), dp(16), dp(24)) }
         rollo = ScrollView(this).apply { addView(hoja) }
-        if (Build.VERSION.SDK_INT >= 30) rollo.setOnApplyWindowInsetsListener { v, i ->
+        barra = columna().apply { setBackgroundColor(getColor(R.color.hoja)) }
+        val raiz = columna().apply {
+            addView(rollo, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(barra, ancho())
+        }
+        if (Build.VERSION.SDK_INT >= 30) raiz.setOnApplyWindowInsetsListener { v, i ->
             val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            v.setPadding(b.left, b.top, b.right, b.bottom)
+            v.setPadding(b.left, b.top, b.right, 0)
+            barra.setPadding(0, 0, 0, b.bottom)
             i
-        } else rollo.fitsSystemWindows = true
-        setContentView(rollo)
+        } else raiz.fitsSystemWindows = true
+        setContentView(raiz)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         Cartero.poner(this)
@@ -70,11 +81,16 @@ class Principal : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val cambio = Ayudante.recoger()
+        cambio?.let { c -> biblioteca.pieza(c.id) }?.let { p ->
+            val tiktok = tiktok() ?: return@let
+            if (cambio.falla == null) mandar(p, tiktok) else confirmar(p, tiktok, cambio.falla)
+        }
         aparte.execute {
             val nuevos = runCatching { biblioteca.recibir() }.getOrElse { avisar("No pude leer lo que mandó el panel"); 0 }
             contar(nuevos)
             Recordatorio.poner(this)
-            runOnUiThread { pintar(); preguntar() }
+            runOnUiThread { pintar() }
             mirarBuzon()
         }
     }
@@ -99,7 +115,6 @@ class Principal : Activity() {
     override fun onDestroy() {
         aparte.shutdown()
         internet.shutdown()
-        pregunta?.dismiss()
         super.onDestroy()
     }
 
@@ -109,15 +124,47 @@ class Principal : Activity() {
             aparte.execute {
                 val p = runCatching { biblioteca.agregar(uri) }.getOrNull()
                 if (p == null) avisar("No se pudo guardar ese video")
-                else runOnUiThread { elegida = p.id; pintar(); editar(p) }
+                else runOnUiThread { elegida = p.id; filtro = null; pintar(); elegirCuenta(p) { editar(it) } }
             }
-        } else orden.data?.lastPathSegment?.let { elegida = it }
+        } else orden.data?.lastPathSegment?.let { elegida = it; filtro = null; pintar() }
     }
 
     // ── Publicar ──
+    private fun tiktok() = TIKTOK.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
+
+    /** TikTok publica en la cuenta que tenga abierta. El ayudante la cambia; sin él, con varias se pregunta. */
     private fun publicar(p: Pieza) {
-        val tiktok = TIKTOK.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
-            ?: return avisar("No encuentro TikTok en este celular")
+        val tiktok = tiktok() ?: return avisar("No encuentro TikTok en este celular")
+        if (p.usuario.isNotEmpty() && ayudanteActivo()) {  // él lee qué cuenta está abierta y la cambia
+            Ayudante.cambiar(p.id, p.usuario)
+            avisar("Revisando que TikTok esté en @${p.usuario}")
+            return startActivity(packageManager.getLaunchIntentForPackage(tiktok))
+        }
+        if (p.usuario.isEmpty() || biblioteca.cuentas().size < 2) return mandar(p, tiktok)
+        confirmar(p, tiktok, "Este video es de ${p.cuenta}. Si tienes abierta otra cuenta, saldría ahí.")
+    }
+
+    private fun confirmar(p: Pieza, tiktok: String, motivo: String) {
+        AlertDialog.Builder(this).setTitle("¿TikTok está en @${p.usuario}?")
+            .setMessage("$motivo\n\nPara cambiar: en TikTok ve a Perfil, toca el nombre de arriba y elige @${p.usuario}. Luego vuelve aquí.")
+            .setPositiveButton("Sí, publicar") { _, _ -> mandar(p, tiktok) }
+            .setNegativeButton("Abrir TikTok") { _, _ -> startActivity(packageManager.getLaunchIntentForPackage(tiktok)) }
+            .setNeutralButton("Cancelar", null).show()
+    }
+
+    /** Un video compartido desde la galería no trae cuenta. Con una sola no hay nada que elegir. */
+    private fun elegirCuenta(p: Pieza, luego: (Pieza) -> Unit) {
+        val cuentas = biblioteca.cuentas()
+        fun poner(c: Cuenta) { val con = p.copy(cuenta = c.nombre, usuario = c.usuario, color = c.color); biblioteca.poner(con); pintar(); luego(con) }
+        when (cuentas.size) {
+            0 -> luego(p)
+            1 -> poner(cuentas[0])
+            else -> AlertDialog.Builder(this).setTitle("¿De qué cuenta es?").setCancelable(false)
+                .setItems(cuentas.map { "${it.nombre} · @${it.usuario}" }.toTypedArray()) { _, i -> poner(cuentas[i]) }.show()
+        }
+    }
+
+    private fun mandar(p: Pieza, tiktok: String) {
         val texto = p.texto + " "  // el espacio cierra la lista de sugerencias del último hashtag
         val uri = Uri.parse("content://app.agenda.celular.videos/${p.archivo}")
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Descripción", texto))
@@ -135,15 +182,6 @@ class Principal : Activity() {
         getPreferences(MODE_PRIVATE).edit().putString("en_tiktok", id).apply()
     }
 
-    /** Al volver de TikTok. La app no puede saber si salió, así que lo pregunta. */
-    private fun preguntar() {
-        val p = enTikTok?.let { biblioteca.pieza(it) } ?: return
-        if (p.publicado > 0 || pregunta?.isShowing == true) return
-        pregunta = AlertDialog.Builder(this).setTitle("¿Ya se publicó?").setMessage(p.titulo)
-            .setPositiveButton("Sí, ya salió") { _, _ -> recordar(null); marcar(p, System.currentTimeMillis()) }
-            .setNegativeButton("Todavía no") { _, _ -> recordar(null) }.show()
-    }
-
     private fun marcar(p: Pieza, momento: Long) {
         biblioteca.poner(p.copy(publicado = momento, devuelta = momento == 0L && p.delPanel))
         Recordatorio.poner(this)
@@ -153,88 +191,192 @@ class Principal : Activity() {
         rollo.scrollTo(0, 0)
     }
 
-    private fun ayudanteActivo() = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+    private fun ayudanteActivo() = Ayudante.conectado && ayudanteEncendido()
+
+    private fun ayudanteEncendido() = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == ComponentName(this, Ayudante::class.java) }
 
     // ── Pantalla ──
     private fun pintar() {
-        hoja.removeAllViews()
-        val (salieron, faltan) = biblioteca.todas().partition { it.publicado > 0 }
+        val todas = biblioteca.todas()
+        val cuentas = biblioteca.cuentas()
+        if (cuentas.none { it.usuario == filtro }) filtro = null
+        val estado = listOf(todas, filtro, elegida, enTikTok, biblioteca.vencido, ayudanteActivo(), ayudanteEncendido(), todosLosPublicados, System.currentTimeMillis() / 60_000)
+        if (estado == pintado) return
+        pintado = estado
+
+        val (salieron, faltan) = todas.filter { filtro == null || it.usuario == filtro }.partition { it.publicado > 0 }
         val orden = faltan.sortedBy { if (it.cuando > 0) it.cuando else Long.MAX_VALUE }
         val actual = orden.find { it.id == elegida } ?: orden.firstOrNull()
-        hoja.addView(letra("TikTok", 26f, true))
-        hoja.addView(letra(when (faltan.size) { 0 -> "No falta ninguno por publicar"; 1 -> "Falta 1 video por publicar"; else -> "Faltan ${faltan.size} videos por publicar" }, 15f, color = R.color.suave))
-        if (biblioteca.vencido) hoja.addView(letra("Hace una semana que no se abre el panel. Ábrelo y conecta el cable una vez para volver a recibir videos.", 15f, color = R.color.enlace), ancho(arriba = 12))
-        if (actual == null) hoja.addView(vacio(), ancho(arriba = 16)) else hoja.addView(tarjeta(actual), ancho(arriba = 16))
-        if (actual != null && !ayudanteActivo()) hoja.addView(ofrecerAyudante(), ancho(arriba = 12))
-        val siguen = orden.filter { it != actual }
-        if (siguen.isNotEmpty()) grupo("Siguen", siguen) { elegida = it.id; pintar(); rollo.smoothScrollTo(0, 0) }
-        if (salieron.isNotEmpty()) grupo("Publicados", salieron.sortedByDescending { it.publicado }, ::opcionesDePublicado)
+        hoja.removeAllViews()
+        hoja.addView(encabezado(cuentas, faltan.size))
+        if (cuentas.size > 1) hoja.addView(filtros(cuentas, todas.filter { it.publicado == 0L }), ancho(arriba = 12))
+        if (biblioteca.vencido) hoja.addView(aviso("Conecta el cable una vez", "Hace una semana que no se abre el panel. Ábrelo y conecta el celular para volver a recibir videos."), ancho(arriba = 14))
+        if (actual != null) hoja.addView(elQueToca(actual, cuentas.size > 1 && filtro == null), ancho(arriba = 14))
+        else hoja.addView(if (todas.isEmpty()) aviso("Aquí van tus videos", "Lo que agendes en el panel llega solo por internet. La primera vez, conecta el cable con el panel abierto. También puedes compartir un video desde tu galería y elegir Agenda.")
+            else aviso("Todo publicado", "Lo próximo que agendes en el panel llega aquí solo."), ancho(arriba = 14))
+        if (actual != null && !ayudanteActivo()) hoja.addView(ofrecerAyudante(), ancho(arriba = 16))
+
+        // El calendario: un renglón por día, como la cuadrícula del perfil.
+        if (orden.size > 1) orden.groupBy { if (it.cuando > 0) dia(it.cuando) else "Sin hora" }.forEach { (dia, suyos) ->
+            cuadricula(dia, suyos, actual) { elegida = it.id; pintar(); rollo.smoothScrollTo(0, 0) }
+        }
+        if (salieron.isNotEmpty()) {
+            val recientes = salieron.sortedByDescending { it.publicado }
+            cuadricula("Publicados", if (todosLosPublicados) recientes else recientes.take(columnas()), null, ::opcionesDePublicado)
+            if (!todosLosPublicados && salieron.size > columnas())
+                hoja.addView(boton("Ver los ${salieron.size} publicados") { todosLosPublicados = true; pintar() }, ancho(arriba = 8))
+        }
+        pintarBarra(actual)
     }
 
-    private fun tarjeta(p: Pieza) = columna().apply {
-        background = caja(R.color.hoja, 20)
-        setPadding(dp(16), dp(16), dp(16), dp(8))
-        val fila = LinearLayout(context)
-        fila.addView(portada(p, 116, 206).apply {
-            contentDescription = "Ver el video ${p.titulo}"
-            setOnClickListener { ver(p) }
-        })
-        fila.addView(columna().apply {
-            setPadding(dp(16), 0, 0, 0)
-            if (p.cuando > 0) addView(letra(fecha(p.cuando), 14f, true, if (p.cuando < System.currentTimeMillis()) R.color.enlace else R.color.suave))
-            addView(letra(p.titulo, 20f, true), ancho(arriba = 2))
-            addView(letra(p.texto.ifBlank { "Sin descripción" }, 15f, color = R.color.suave).apply { maxLines = 7; ellipsize = android.text.TextUtils.TruncateAt.END }, ancho(arriba = 8))
-        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(fila)
-        addView(boton("Publicar en TikTok", true) { publicar(p) }, ancho(arriba = 16))
+    private fun encabezado(cuentas: List<Cuenta>, faltan: Int) = fila().apply {
+        val c = cuentas.find { it.usuario == filtro } ?: cuentas.singleOrNull()
+        if (c != null) addView(circulo(c.nombre, tono(c.color), 48))
+        addView(columna().apply {
+            if (c != null) setPadding(dp(12), 0, 0, 0)
+            addView(letra(c?.nombre ?: if (cuentas.isEmpty()) "Agenda" else "Todas las cuentas", 22f, true, renglones = 1))
+            val cuantos = when (faltan) { 0 -> "nada por publicar"; 1 -> "falta 1 video"; else -> "faltan $faltan videos" }
+            addView(letra(if (c != null) "@${c.usuario} · $cuantos" else cuantos.replaceFirstChar { it.uppercase() }, 14f, color = R.color.suave, renglones = 2))
+        }, reparte())
+    }
+
+    /** Las cuentas en fila. La elegida lleva anillo; el número dice cuántos videos le faltan. */
+    private fun filtros(cuentas: List<Cuenta>, faltan: List<Pieza>) = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
         addView(LinearLayout(context).apply {
-            addView(boton("Editar texto") { editar(p) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(boton("Ya lo publiqué") { marcar(p, System.currentTimeMillis()) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        }, ancho(arriba = 4))
-    }
-
-    private fun grupo(nombre: String, piezas: List<Pieza>, alTocar: (Pieza) -> Unit) {
-        hoja.addView(letra(nombre, 17f, true), ancho(arriba = 28, abajo = 8))
-        hoja.addView(columna().apply {
-            background = caja(R.color.hoja, 20)
-            clipToOutline = true
-            piezas.forEach { p ->
-                addView(LinearLayout(context).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(12), dp(10), dp(12), dp(10))
-                    background = RippleDrawable(ColorStateList.valueOf(getColor(R.color.linea)), null, getDrawable(android.R.color.white))
-                    addView(portada(p, 44, 78))
-                    addView(columna().apply {
-                        setPadding(dp(14), 0, 0, 0)
-                        addView(letra(p.titulo, 16f, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-                        val cuando = if (p.publicado > 0) p.publicado else p.cuando
-                        addView(letra(if (cuando > 0) fecha(cuando) else "Sin hora", 14f, color = R.color.suave))
-                    }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                    setOnClickListener { alTocar(p) }
-                })
-            }
+            fun una(nombre: String, usuario: String?, cuantos: Int, color: Int) = addView(columna().apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+                background = alTocar(null, 14)
+                addView(FrameLayout(context).apply {
+                    addView(circulo(nombre, color, 60, filtro == usuario), FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER))
+                    if (cuantos > 0) addView(letra("$cuantos", 12f, true, android.R.color.white).apply {
+                        gravity = Gravity.CENTER
+                        minWidth = dp(22); minHeight = dp(22)
+                        setPadding(dp(6), 0, dp(6), 0)
+                        background = caja(R.color.accion, 11, R.color.fondo).apply { setStroke(dp(2), getColor(R.color.fondo)) }
+                    }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.END))
+                }, LinearLayout.LayoutParams(dp(66), dp(62)))
+                addView(letra(nombre, 13f, filtro == usuario, if (filtro == usuario) R.color.tinta else R.color.suave, renglones = 2).apply { gravity = Gravity.CENTER_HORIZONTAL }, ancho(arriba = 4))
+                contentDescription = "$nombre, faltan $cuantos"
+                isSelected = filtro == usuario
+                comoBoton()
+                setOnClickListener { filtro = usuario; elegida = null; pintar() }
+            }, LinearLayout.LayoutParams(dp(84), WRAP_CONTENT))
+            una("Todas", null, faltan.size, getColor(R.color.neutro))
+            cuentas.forEach { c -> una(c.nombre, c.usuario, faltan.count { it.usuario == c.usuario }, tono(c.color)) }
         })
     }
 
-    private fun vacio() = columna().apply {
+    /** El video que sigue, en grande: se toca para verlo. Abajo, lo que va a decir. */
+    private fun elQueToca(p: Pieza, conCuenta: Boolean) = columna().apply {
+        val m = resources.displayMetrics
+        addView(FrameLayout(context).apply {
+            setBackgroundColor(getColor(R.color.hueco))
+            redondear(24)
+            addView(portada(p, false), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(dibujo(R.drawable.ver, android.R.color.white).apply {
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+            }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(12), 0) })
+            foreground = alTocar(null, 24)
+            contentDescription = "Ver el video ${p.titulo}"
+            comoBoton()
+            setOnClickListener { ver(p) }
+        }, LinearLayout.LayoutParams(MATCH_PARENT, minOf(((m.widthPixels - dp(32)) * 1.16f).toInt(), (m.heightPixels * .47f).toInt()).coerceAtLeast(dp(240))))
+        if (conCuenta && p.usuario.isNotEmpty()) addView(fila().apply {
+            addView(circulo(p.cuenta.ifEmpty { p.usuario }, tono(p.color), 26))
+            addView(letra("@${p.usuario}", 15f, true, renglones = 1).apply { setPadding(dp(8), 0, 0, 0) })
+        }, ancho(arriba = 14))
+        addView(letra(p.titulo, 24f, true, renglones = 3), ancho(arriba = if (conCuenta) 6 else 14))
+        if (p.cuando > 0) addView(letra(cuandoToca(p.cuando), 15f, true, if (p.cuando < System.currentTimeMillis()) R.color.atrasado else R.color.suave), ancho(arriba = 2))
+        addView(letra(conHashtags(p.texto), 16f, renglones = 6), ancho(arriba = 10))
+        addView(LinearLayout(context).apply {
+            addView(boton("Editar texto", Tono.SUAVE, R.drawable.editar) { editar(p) }, reparte())
+            addView(boton("Ya lo publiqué", Tono.SUAVE, R.drawable.hecho) { marcar(p, System.currentTimeMillis()) }, reparte().apply { marginStart = dp(10) })
+        }, ancho(arriba = 14))
+    }
+
+    private fun conHashtags(texto: String): CharSequence {
+        if (texto.isBlank()) return "Sin descripción"
+        val limpio = texto.trim().replace(Regex("\\n{2,}"), "\n")
+        return SpannableString(limpio).apply {
+            Regex("#[\\p{L}\\p{N}_]+").findAll(limpio).forEach { setSpan(ForegroundColorSpan(getColor(R.color.enlace)), it.range.first, it.range.last + 1, 0) }
+        }
+    }
+
+    private fun columnas() = maxOf(3, resources.configuration.screenWidthDp / 150)
+
+    private fun cuadricula(nombre: String, piezas: List<Pieza>, actual: Pieza?, toque: (Pieza) -> Unit) {
+        hoja.addView(letra(nombre, 18f, true).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }, ancho(arriba = 28, abajo = 10))
+        val varias = filtro == null && biblioteca.cuentas().size > 1
+        piezas.chunked(columnas()).forEachIndexed { i, renglon ->
+            hoja.addView(LinearLayout(this).apply {
+                isBaselineAligned = false
+                repeat(columnas()) { n ->
+                    val p = renglon.getOrNull(n)
+                    addView(if (p == null) View(context) else casilla(p, p.id == actual?.id, varias, toque), reparte().apply { if (n > 0) marginStart = dp(10) })
+                }
+            }, ancho(arriba = if (i == 0) 0 else 14))
+        }
+    }
+
+    private fun casilla(p: Pieza, puesta: Boolean, conCuenta: Boolean, toque: (Pieza) -> Unit) = columna().apply {
+        addView(FrameLayout(context).apply {
+            redondear(14)
+            addView(portada(p, true), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            if (conCuenta && p.usuario.isNotEmpty()) addView(circulo(p.cuenta.ifEmpty { p.usuario }, tono(p.color), 28),
+                FrameLayout.LayoutParams(dp(28), dp(28), Gravity.TOP or Gravity.START).apply { setMargins(dp(6), dp(6), 0, 0) })
+            foreground = alTocar(if (puesta) GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setStroke(dp(3), getColor(R.color.enlace)) } else null, 14)
+        }, LinearLayout.LayoutParams(MATCH_PARENT, dp(146)))
+        val momento = if (p.publicado > 0) p.publicado else p.cuando
+        if (momento > 0) addView(letra(if (p.publicado > 0) dia(momento) else hora(momento), 14f, true, if (p.publicado == 0L && momento < System.currentTimeMillis()) R.color.atrasado else R.color.tinta, renglones = 1), ancho(arriba = 7))
+        addView(letra(p.titulo, 13f, color = R.color.suave, renglones = 2), ancho(arriba = 1))
+        isSelected = puesta
+        comoBoton()
+        setOnClickListener { toque(p) }
+    }
+
+    /** Siempre a la mano: publicar o, al volver de TikTok, decir si salió. La app no puede saberlo sola. */
+    private fun pintarBarra(actual: Pieza?) {
+        barra.removeAllViews()
+        val enviado = enTikTok?.let { id -> biblioteca.pieza(id) }?.takeIf { it.publicado == 0L }
+        if (enviado == null && actual == null) return
+        barra.addView(View(this).apply { setBackgroundColor(getColor(R.color.linea)) }, LinearLayout.LayoutParams(MATCH_PARENT, 1))
+        barra.addView(columna().apply {
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            if (enviado != null) {
+                addView(letra("¿Ya se publicó «${enviado.titulo}»?", 16f, true, renglones = 2))
+                addView(LinearLayout(context).apply {
+                    addView(boton("Todavía no", Tono.SUAVE) { recordar(null); pintar() }, reparte())
+                    addView(boton("Sí, ya salió", Tono.FUERTE) { recordar(null); marcar(enviado, System.currentTimeMillis()) }, reparte().apply { marginStart = dp(10) })
+                    gravity = Gravity.CENTER_VERTICAL
+                }, ancho(arriba = 10))
+            } else if (actual != null)
+                addView(boton(if (actual.usuario.isEmpty()) "Publicar en TikTok" else "Publicar en @${actual.usuario}", Tono.FUERTE) { publicar(actual) }, ancho())
+        })
+    }
+
+    private fun aviso(titulo: String, texto: String) = columna().apply {
         background = caja(R.color.hoja, 20)
-        setPadding(dp(20), dp(24), dp(20), dp(24))
-        addView(letra("Aquí van tus videos", 20f, true))
-        addView(letra("Lo que agendes en el panel llega solo por internet. La primera vez, conecta el cable con el panel abierto. También puedes compartir un video desde tu galería y elegir Agenda.", 15f, color = R.color.suave), ancho(arriba = 6))
+        setPadding(dp(20), dp(20), dp(20), dp(20))
+        addView(letra(titulo, 20f, true))
+        addView(letra(texto, 15f, color = R.color.suave), ancho(arriba = 6))
     }
 
     private fun ofrecerAyudante() = columna().apply {
-        background = caja(R.color.hueco, 16, R.color.linea)
-        setPadding(dp(16), dp(14), dp(16), dp(6))
-        addView(letra("Que se llene solo", 16f, true))
-        addView(letra("Activa el ayudante y la app avanza en TikTok y pega la descripción por ti. Tú solo tocas el último botón.", 14f, color = R.color.suave), ancho(arriba = 2))
-        addView(boton("Activar ayudante") {
-            AlertDialog.Builder(this@Principal).setTitle("Activar el ayudante")
-                .setMessage("En la pantalla que sigue, entra a «Installed apps» (Apps instaladas), elige «Agenda: llenar TikTok» y enciéndelo.\n\nAndroid avisa que podrá ver la pantalla. Solo lo hace dentro de TikTok, durante los dos minutos siguientes a tocar «Publicar en TikTok», y no guarda ni manda lo que ve. Lo puedes apagar ahí mismo cuando quieras.")
+        val trabado = ayudanteEncendido()
+        background = caja(R.color.hoja, 20)
+        setPadding(dp(18), dp(16), dp(18), dp(16))
+        addView(letra(if (trabado) "El ayudante se desconectó" else "Que se llene solo", 17f, true))
+        addView(letra(if (trabado) "Pasa a veces al actualizar la app. Apágalo y vuelve a encenderlo en Accesibilidad." else "El ayudante cambia a la cuenta correcta, avanza en TikTok y pega la descripción por ti. Tú solo tocas el último botón.", 15f, color = R.color.suave), ancho(arriba = 4))
+        addView(boton(if (trabado) "Reconectar ayudante" else "Activar ayudante", Tono.SUAVE) {
+            AlertDialog.Builder(this@Principal).setTitle(if (trabado) "Reconectar el ayudante" else "Activar el ayudante")
+                .setMessage("En la pantalla que sigue, entra a «Installed apps» (Apps instaladas), elige «Agenda: llenar TikTok» y ${if (trabado) "apágalo y enciéndelo" else "enciéndelo"}.\n\nAndroid avisa que podrá ver la pantalla. Solo lo hace dentro de TikTok, durante los dos minutos siguientes a tocar «Publicar», y no guarda ni manda lo que ve. Lo puedes apagar ahí mismo cuando quieras.")
                 .setPositiveButton("Ir a Accesibilidad") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 .setNegativeButton("Ahora no", null).show()
-        })
+        }, ancho(arriba = 12))
     }
 
     private fun opcionesDePublicado(p: Pieza) {
@@ -280,67 +422,50 @@ class Principal : Activity() {
         d.show()
     }
 
-    // ── Piezas de la pantalla ──
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    private fun columna() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    private fun ancho(arriba: Int = 0, abajo: Int = 0) = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(arriba); bottomMargin = dp(abajo) }
+    // ── Lo demás ──
     private fun avisar(texto: String) = runOnUiThread { Toast.makeText(this, texto, Toast.LENGTH_LONG).show() }
-
-    private fun letra(texto: String, tamano: Float, fuerte: Boolean = false, color: Int = R.color.tinta) = TextView(this).apply {
-        text = texto
-        textSize = tamano
-        setTextColor(getColor(color))
-        setLineSpacing(0f, 1.1f)
-        if (fuerte) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    }
-
-    private fun caja(color: Int, radio: Int, borde: Int? = null) = GradientDrawable().apply {
-        setColor(getColor(color))
-        cornerRadius = dp(radio).toFloat()
-        if (borde != null) setStroke(dp(1), getColor(borde))
-    }
-
-    private fun boton(texto: String, fuerte: Boolean = false, alTocar: () -> Unit) = letra(texto, if (fuerte) 17f else 15f, true, if (fuerte) android.R.color.white else R.color.enlace).apply {
-        gravity = Gravity.CENTER
-        minHeight = dp(if (fuerte) 56 else 48)
-        background = RippleDrawable(ColorStateList.valueOf(0x33888888), if (fuerte) caja(R.color.accion, 16) else null, caja(R.color.accion, 16))
-        isClickable = true
-        isFocusable = true
-        accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(v: View, i: android.view.accessibility.AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(v, i)
-                i.className = "android.widget.Button"
-            }
-        }
-        setOnClickListener { alTocar() }
-    }
 
     private fun campo(nombre: String, valor: String, largo: Boolean) = EditText(this).apply {
         setText(valor)
         contentDescription = nombre
+        textSize = 16f
+        background = caja(R.color.hueco, 12, R.color.linea)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or if (largo) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
-        if (largo) minLines = 4
+        if (largo) { minLines = 5; gravity = Gravity.TOP }
     }
 
-    private fun portada(p: Pieza, ancho: Int, alto: Int) = ImageView(this).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(ancho), dp(alto))
-        scaleType = ImageView.ScaleType.CENTER_CROP
+    private fun portada(p: Pieza, chica: Boolean) = Portada(this).apply {
         setBackgroundColor(getColor(R.color.hueco))
-        outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, dp(if (ancho > 80) 12 else 8).toFloat())
+        val clave = "${p.id}$chica"
+        imagenes[clave]?.let { setImageBitmap(it); return@apply }
+        aparte.execute {
+            biblioteca.imagen(p, chica)?.let { b ->
+                imagenes.put(clave, b)
+                runOnUiThread { alpha = 0f; setImageBitmap(b); animate().alpha(1f).duration = 180 }
+            }
         }
-        clipToOutline = true
-        aparte.execute { biblioteca.imagen(p)?.let { b -> runOnUiThread { setImageBitmap(b) } } }
     }
 
-    private fun fecha(momento: Long): String {
-        val dia = when {
-            DateUtils.isToday(momento) -> "Hoy"
-            DateUtils.isToday(momento - DateUtils.DAY_IN_MILLIS) -> "Mañana"
-            DateUtils.isToday(momento + DateUtils.DAY_IN_MILLIS) -> "Ayer"
-            else -> java.text.SimpleDateFormat("EEEE d 'de' MMMM", ESPANOL).format(momento).replaceFirstChar { it.uppercase() }
+    private fun hora(momento: Long): String = SimpleDateFormat("h:mm a", ESPANOL).format(momento)
+
+    private fun dia(momento: Long) = when {
+        DateUtils.isToday(momento) -> "Hoy"
+        DateUtils.isToday(momento - DateUtils.DAY_IN_MILLIS) -> "Mañana"
+        DateUtils.isToday(momento + DateUtils.DAY_IN_MILLIS) -> "Ayer"
+        else -> SimpleDateFormat("EEEE d 'de' MMMM", ESPANOL).format(momento).replaceFirstChar { it.uppercase() }
+    }
+
+    /** «Hoy, 7:30 p.m. · en 5 h» o, si ya pasó, que toca publicarlo. */
+    private fun cuandoToca(momento: Long): String {
+        val minutos = (momento - System.currentTimeMillis()) / 60_000
+        val base = "${dia(momento)}, ${hora(momento)}"
+        return when {
+            minutos < 0 -> "Ya toca · $base"
+            minutos < 60 -> "$base · en ${maxOf(1, minutos)} min"
+            DateUtils.isToday(momento) -> "$base · en ${minutos / 60} h"
+            else -> base
         }
-        return "$dia, ${java.text.SimpleDateFormat("h:mm a", ESPANOL).format(momento)}"
     }
 
     companion object {

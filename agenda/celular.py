@@ -47,13 +47,16 @@ class Celular:
 
     # ── Qué hay que pasar y qué contesta el celular ──
     def _piezas(self):
-        hechas = self.almacen.estados_tiktok()
+        hechas, cuentas = self.almacen.estados_tiktok(), self.almacen.cuentas()
         piezas = []
         for p in self.almacen.publicaciones():
             destino = p["redes"].get("tiktok")
             if destino and destino["programada"] and p["id"] not in hechas:
                 ruta = self.almacen.ruta_video(p["video"]["archivo"])
+                cuenta = cuentas.get(p["cuenta"], {})
                 piezas.append({"id": p["id"], "titulo": p["titulo"], "texto": destino["texto"] or p["texto"],
+                               "cuenta": cuenta.get("nombre", ""), "color": cuenta.get("color", ""),
+                               "usuario": cuenta.get("redes", {}).get("tiktok", {}).get("usuario", ""),
                                "archivo": ruta.name, "bytes": ruta.stat().st_size,
                                "cuando": int(modelo.a_fecha(destino["cuando"]).timestamp() * 1000)})
         return piezas

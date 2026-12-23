@@ -2,4 +2,5 @@
     <color name="fondo">#101318</color><color name="hoja">#1A1E25</color><color name="hueco">#242A33</color>
     <color name="tinta">#E7EAEF</color><color name="suave">#A3ACB9</color><color name="linea">#2E3540</color>
     <color name="accion">#1F6FE0</color><color name="enlace">#86B7FF</color><color name="bien">#74CF98</color>
+    <color name="boton">#29303A</color><color name="neutro">#46505F</color><color name="atrasado">#FFC34D</color>
 </resources>

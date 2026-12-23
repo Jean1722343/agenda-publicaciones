@@ -20,7 +20,13 @@ data class Pieza(
     val delPanel: Boolean = false,
     val textoPropio: Boolean = false,  // lo corrigió en el celular: el panel ya no se lo cambia
     val devuelta: Boolean = false,     // se marcó publicada por error y el panel todavía no lo sabe
+    val cuenta: String = "",         // el nombre que le pusiste en el panel
+    val usuario: String = "",        // el @ de TikTok donde debe salir
+    val color: String = "",
 )
+
+/** Una cuenta de TikTok del panel. */
+data class Cuenta(val usuario: String, val nombre: String, val color: String)
 
 /**
  * Lo que hay guardado en el celular. La lista del panel llega por internet (`Buzon`) o por el cable, que la
@@ -41,6 +47,10 @@ class Biblioteca private constructor(private val contexto: Context) {
     }
 
     fun pieza(id: String) = todas().find { it.id == id }
+    /** Las que han mandado videos, por orden de nombre. */
+    fun cuentas() = todas().filter { it.usuario.isNotEmpty() }.sortedBy { it.publicado > 0 }
+        .map { Cuenta(it.usuario, it.cuenta.ifEmpty { it.usuario }, it.color) }.distinctBy { it.usuario }.sortedBy { it.nombre.lowercase() }
+
     fun video(p: Pieza) = File(carpeta, p.archivo)
 
     @Synchronized
@@ -131,22 +141,24 @@ class Biblioteca private constructor(private val contexto: Context) {
         if (nuevo.toString() != antes) guardar(reporte, nuevo.put("momento", System.currentTimeMillis()).toString())
     }
 
-    fun portada(p: Pieza) = File(contexto.cacheDir, "${p.id}.jpg")
+    fun portada(p: Pieza) = File(contexto.cacheDir, "${p.id}-g.jpg")
 
     /** El fotograma del segundo uno. Tarda, así que se llama fuera del hilo de la pantalla. */
-    fun imagen(p: Pieza): Bitmap? {
+    fun imagen(p: Pieza, chica: Boolean): Bitmap? {
         val guardada = portada(p)
-        if (guardada.exists()) return BitmapFactory.decodeFile(guardada.path)
-        val lector = MediaMetadataRetriever()
-        return try {
-            lector.setDataSource(video(p).path)
-            lector.getScaledFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 540, 960)
-                ?.also { b -> guardada.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 85, it) } }
-        } catch (_: RuntimeException) {
-            null
-        } finally {
-            lector.release()
+        if (!guardada.exists()) {
+            val lector = MediaMetadataRetriever()
+            try {
+                lector.setDataSource(video(p).path)
+                val cuadro = lector.getScaledFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 720, 1280) ?: return null
+                guardada.outputStream().use { cuadro.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            } catch (_: RuntimeException) {
+                return null
+            } finally {
+                lector.release()
+            }
         }
+        return BitmapFactory.decodeFile(guardada.path, BitmapFactory.Options().apply { inSampleSize = if (chica) 2 else 1 })
     }
 
     private fun escribir(piezas: List<Pieza>) {
@@ -164,10 +176,12 @@ class Biblioteca private constructor(private val contexto: Context) {
     private fun anotar(p: Pieza) = JSONObject()
         .put("id", p.id).put("titulo", p.titulo).put("texto", p.texto).put("archivo", p.archivo)
         .put("cuando", p.cuando).put("publicado", p.publicado).put("delPanel", p.delPanel).put("textoPropio", p.textoPropio).put("devuelta", p.devuelta)
+        .put("cuenta", p.cuenta).put("usuario", p.usuario).put("color", p.color)
 
     private fun leer(o: JSONObject) = Pieza(
         o.getString("id"), o.getString("titulo"), o.getString("texto"), File(o.getString("archivo")).name,
         o.optLong("cuando"), o.optLong("publicado"), o.optBoolean("delPanel"), o.optBoolean("textoPropio"), o.optBoolean("devuelta"),
+        o.optString("cuenta"), o.optString("usuario"), o.optString("color"),
     )
 
     companion object {

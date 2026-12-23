@@ -223,6 +223,17 @@ class TikTok(Base):
         self.por_cable()
         self.assertEqual(([p["id"] for p in self.piezas()], self.estado()), ([ident], "en_la_app"))
 
+    def test_cada_video_dice_de_que_cuenta_es(self):
+        self.agenda.guardar_cuenta({"nombre": "Otra", "color": "#112233"})
+        self.agenda.conectar_tiktok("otra", "otra.oficial")
+        una = self.agendada()
+        p = self.agenda.guardar(self.datos(cuenta="otra", redes={"tiktok": {"cuando": en(90)}}))
+        self.agenda.agendar(p["id"])
+        self.celular.pasada_nube()
+        self.assertEqual({x["id"]: (x["cuenta"], x["usuario"]) for x in self.nube.lista},
+                         {una: ("Mi Marca", "x"), p["id"]: ("Otra", "otra.oficial")})
+        self.assertIn("#112233", [x["color"] for x in self.nube.lista])
+
     def test_por_cable_sin_aws(self):
         self.agenda.nube = self.celular.nube = None
         ident = self.agendada()

@@ -21,7 +21,7 @@ class Recordatorio : BroadcastReceiver() {
         val abrir = PendingIntent.getActivity(
             contexto, 0, Intent(contexto, Principal::class.java).setData(orden.data), PendingIntent.FLAG_IMMUTABLE)
         avisos.notify(p.id.hashCode(), Notification.Builder(contexto, CANAL)
-            .setSmallIcon(R.drawable.aviso).setContentTitle("Hora de publicar en TikTok").setContentText(p.titulo)
+            .setSmallIcon(R.drawable.aviso).setContentTitle(if (p.usuario.isEmpty()) "Hora de publicar en TikTok" else "Hora de publicar en @${p.usuario}").setContentText(p.titulo)
             .setContentIntent(abrir).setAutoCancel(true).build())
     }
 
