@@ -1,0 +1,6 @@
+<resources>
+    <color name="fondo">#EEF0F4</color><color name="hoja">#FFFFFF</color><color name="hueco">#F3F5F8</color>
+    <color name="tinta">#171B22</color><color name="suave">#56606E</color><color name="linea">#DDE1E8</color>
+    <color name="accion">#1366D9</color><color name="enlace">#0F58BD</color><color name="bien">#1B7742</color>
+    <color name="icono_fondo">#1F6FE0</color>
+</resources>

@@ -132,7 +132,7 @@ input[role=switch]:checked::after { transform: translateX(16px); }
 .sello .icono { width: 15px; height: 15px; }
 .sello .trazo { stroke-width: 2.5; }
 .sello.borrador .logo { opacity: .55; }
-.sello:is(.publicada, .en_red) .trazo, .como:is(.publicada, .en_red) { color: var(--bien); }
+.sello.publicada .trazo, .como.publicada { color: var(--bien); }
 .sello:is(.error, .atrasada) .trazo, .como:is(.error, .atrasada) { color: var(--mal); }
 .sello.dudosa .trazo, .como.dudosa { color: var(--duda); }
 

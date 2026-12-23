@@ -5,7 +5,7 @@ import { cargar } from './app.js';
 
 const COMO_SALE = {
   instagram: 'Sale desde AWS, con la computadora apagada', facebook: 'Sale desde AWS, con la computadora apagada',
-  youtube: 'Sale desde AWS, con la computadora apagada', tiktok: 'Esta computadora lo programa en TikTok hasta 10 días antes',
+  youtube: 'Sale desde AWS, con la computadora apagada', tiktok: 'Lo publicas tú con un botón, desde la app de tu celular',
 };
 
 export const bienvenida = () => h('div', { class: 'vacio' }, icono('cuentas'), h('h2', {}, 'Empieza por una cuenta'),
@@ -24,19 +24,19 @@ export function cuentas() {
 function tarjeta(c) {
   const sigue = publicacionesDe(c.id).filter((p) => grupoDe(p) === 'programadas' && new Date(primera(p)) > new Date())
     .sort((a, b) => primera(a).localeCompare(primera(b)))[0];
-  const { nube, redes } = estado.datos;
+  const { nube, redes, celular } = estado.datos;
   return h('section', { class: 'panel cuenta', 'aria-label': c.nombre },
     h('div', { class: 'barra' }, avatar(c, 'grande'),
       h('div', { class: 'crece' }, h('h3', {}, c.nombre),
         h('small', {}, sigue ? `Sigue: ${sigue.titulo}, ${dia(primera(sigue))} a las ${hora(primera(sigue))}` : 'No tiene nada programado')),
-      Object.keys(c.redes).length > 0 && h('button', { class: 'boton', onclick: (e) => comprobar(e.currentTarget, c) }, 'Comprobar conexión'),
+      Object.keys(c.redes).some((r) => r !== 'tiktok') && h('button', { class: 'boton', onclick: (e) => comprobar(e.currentTarget, c) }, 'Comprobar conexión'),
       h('button', { class: 'boton', onclick: () => formularioCuenta(c) }, 'Editar')),
     h('div', { class: 'conexiones' }, Object.entries(redes).map(([red, info]) => {
       const conectada = c.redes[red];
       const falta = !nube && red !== 'tiktok';
       return h('div', { class: 'conexion' }, icono(red),
         h('div', { class: 'crece' }, h('strong', {}, conectada ? conectada.usuario : info.nombre),
-          h('small', {}, conectada ? COMO_SALE[red] : falta ? 'Primero conecta AWS' : 'Sin conectar')),
+          h('small', {}, conectada ? COMO_SALE[red] + (red === 'tiktok' && celular ? `. Visto ${dia(celular)}, ${hora(celular)}` : '') : falta ? 'Primero conecta AWS' : 'Sin conectar')),
         conectada
           ? h('button', { class: 'boton chico', 'aria-label': `Desconectar ${info.nombre}`, onclick: () => desconectar(c, red) }, 'Desconectar')
           : h('button', { class: 'boton chico', 'aria-label': `Conectar ${info.nombre}`, disabled: falta, onclick: () => CONECTAR[red](c) }, 'Conectar'));
@@ -62,7 +62,6 @@ export function formularioCuenta(c) {
     cuerpo: [campo('Nombre', 'nombre', { value: c?.nombre || '', maxlength: 60 }),
       campo('Color', 'color', { type: 'color', value: c?.color || '#1f6fe0' }),
       interruptor('Sus videos están hechos con IA', 'Instagram y YouTube les ponen su etiqueta.', { name: 'ia', checked: !!c?.ia }),
-      interruptor('Etiqueta de IA en TikTok', 'TikTok la pide si algo hecho con IA parece real.', { name: 'ia_tiktok', checked: !!(c?.ia_tiktok ?? c?.ia) }),
       interruptor('Sus videos son para niños', 'YouTube obliga a declararlo y quita los comentarios.', { name: 'ninos', checked: !!c?.ninos })],
     izquierda: c && h('button', {
       class: 'boton borrar izquierda', type: 'button', onclick: async () => {
@@ -71,7 +70,7 @@ export function formularioCuenta(c) {
       },
     }, 'Borrar'),
     alEnviar: async (d) => {
-      await api(c ? 'PUT' : 'POST', c ? `/api/cuentas/${c.id}` : '/api/cuentas', { ...d, ia: !!d.ia, ia_tiktok: !!d.ia_tiktok, ninos: !!d.ninos });
+      await api(c ? 'PUT' : 'POST', c ? `/api/cuentas/${c.id}` : '/api/cuentas', { ...d, ia: !!d.ia, ninos: !!d.ninos });
       cerrar();
       await cargar();
     },
@@ -103,21 +102,15 @@ function conectarMeta(c) {
 
 function conectarTikTok(c) {
   abrir({
-    titulo: `Conectar TikTok a ${c.nombre}`, boton: 'Abrir TikTok',
-    cuerpo: [h('p', {}, 'Se abre un Chrome aparte, solo para esta cuenta. Inicia sesión ahí con el TikTok correcto: tu contraseña no pasa por este panel.'),
-      h('p', { class: 'suave' }, 'La cuenta tiene que poder programar desde la web (creador o empresa).')],
-    alEnviar: async () => {
-      await api('POST', `/api/cuentas/${c.id}/tiktok/abrir`);
-      abrir({
-        titulo: 'Inicia sesión en la otra ventana', boton: 'Ya entré y la cerré',
-        cuerpo: h('p', {}, 'Cuando veas tu cuenta de TikTok, cierra esa ventana y vuelve aquí. El panel la abrirá un momento para leer el nombre de usuario.'),
-        alEnviar: async () => {
-          await api('POST', `/api/cuentas/${c.id}/tiktok`);
-          cerrar();
-          await cargar();
-          mensaje('TikTok quedó conectado. Revisa que sea la cuenta correcta.');
-        },
-      });
+    titulo: `TikTok de ${c.nombre}`, boton: 'Usar mi celular',
+    cuerpo: [h('p', {}, 'Lo que agendes para TikTok llega solo a la app Agenda de tu celular. A su hora te avisa y lo publicas con un botón.'),
+      h('p', { class: 'suave' }, 'En docs/celular.md está cómo instalar la app y emparejarla, una sola vez, con el cable.'),
+      campo('Usuario de TikTok', 'usuario', { maxlength: 25 })],
+    alEnviar: async ({ usuario }) => {
+      await api('POST', `/api/cuentas/${c.id}/tiktok`, { usuario });
+      cerrar();
+      await cargar();
+      mensaje('Listo. Lo de TikTok se publica desde tu celular.');
     },
   });
 }

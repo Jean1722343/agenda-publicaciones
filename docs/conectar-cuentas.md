@@ -36,24 +36,7 @@ Se conectan juntos, con un solo token que no caduca.
 
 ## TikTok
 
-No necesita AWS. La cuenta tiene que ser de creador o de empresa, que son las que pueden programar desde la web.
-
-1. En el panel: Conectar → **Abrir TikTok**. Se abre un Chrome aparte, solo para esa cuenta.
-2. Inicia sesión ahí con el TikTok correcto.
-3. Cierra esa ventana, vuelve al panel y pulsa **Ya entré y la cerré**. Revisa que el usuario sea el que esperabas.
-
-Repite con cada cuenta: cada una guarda su sesión en su propio perfil. Si TikTok la cierra, el panel te lo dice y la abres otra vez.
-
-**Para no depender del panel abierto**, crea la tarea de Windows que revisa cada hora si hay algo que entregar:
-
-```bash
-python -m agenda tiktok --cada-hora
-python -m agenda tiktok --quitar      # para quitarla
-```
-
-La computadora tiene que encenderse alguna vez entre diez días antes de la publicación y media hora antes. Cuando el panel diga **lista en TikTok**, ya puedes apagarla.
-
-Para cambiar o cancelar algo que ya está listo en TikTok, hazlo en TikTok Studio → Publicaciones.
+No se conecta: sus videos pasan a tu celular y los publicas tú con un botón. En el panel, Conectar → escribe tu usuario. Falta [instalar la app](celular.md#instalarla) y emparejarla una vez con el cable.
 
 ## Comprobar
 

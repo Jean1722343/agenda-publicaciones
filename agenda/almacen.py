@@ -81,7 +81,7 @@ class Almacen:
                 self.ruta_video(archivo).unlink(missing_ok=True)
 
     # ── TikTok ──
-    # Lo programa esta computadora, así que su estado vive aquí y no en AWS.
+    # Lo publica la persona desde su celular, así que su estado vive aquí y no en AWS.
     def estados_tiktok(self):
         return self._leer(self.carpeta / "tiktok.json", {})
 
@@ -94,9 +94,13 @@ class Almacen:
                 todos[ident] = {**estado, "momento": int(time.time())}
             self._escribir(self.carpeta / "tiktok.json", todos)
 
-    def perfil(self, cuenta):
-        """La carpeta de Chrome con la sesión de TikTok de una cuenta."""
-        return self.carpeta / "navegador" / cuenta
+    def celular(self):
+        """Lo último que contó la app del celular y lo último que se le dejó en AWS."""
+        return self._leer(self.carpeta / "celular.json", {})
+
+    def guardar_celular(self, datos):
+        with self.candado:
+            self._escribir(self.carpeta / "celular.json", datos)
 
     # ── Videos ──
     def ruta_video(self, archivo):

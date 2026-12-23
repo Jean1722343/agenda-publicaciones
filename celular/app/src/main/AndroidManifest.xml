@@ -1,0 +1,53 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Internet solo se usa para el buzón que el panel tiene en tu AWS (Buzon.kt). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <queries>
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+    </queries>
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/icono"
+        android:label="Agenda"
+        android:theme="@style/Tema">
+        <activity
+            android:name=".Principal"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- «Compartir» un video desde la galería o WhatsApp lo guarda aquí. -->
+            <intent-filter android:label="Guardar en Agenda">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name=".Videos"
+            android:authorities="app.agenda.celular.videos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <receiver android:name=".Recordatorio" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".Cartero" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".Ayudante"
+            android:exported="true"
+            android:label="Agenda: llenar TikTok"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/ayudante" />
+        </service>
+    </application>
+</manifest>

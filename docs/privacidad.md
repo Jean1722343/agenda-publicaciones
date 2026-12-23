@@ -6,7 +6,7 @@ Agenda Publicaciones es una herramienta personal: cada quien la instala en su pr
 
 **Qué usa de Meta.** Con tu permiso, lee el nombre de tus páginas de Facebook y de los Instagram ligados a ellas, y publica ahí los videos que tú agendas. No lee mensajes, comentarios ni datos de tus seguidores.
 
-**Dónde se guarda.** Los permisos de Google y de Meta se guardan cifrados en Parameter Store, en la cuenta de AWS de quien instaló la agenda. Los videos se guardan en su almacén privado de S3 y se borran cuando ya se publicaron.
+**Dónde se guarda.** Los permisos de Google y de Meta se guardan cifrados en Parameter Store, en la cuenta de AWS de quien instaló la agenda. Los videos se guardan en su almacén privado de S3 y se borran cuando ya se publicaron o, si son para TikTok, cuando llegaron a tu celular.
 
 **Con quién se comparte.** Con nadie. Cada video se envía solo a las redes que tú eliges. No hay publicidad, analítica ni venta de datos.
 

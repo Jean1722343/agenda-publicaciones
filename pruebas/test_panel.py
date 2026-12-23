@@ -4,15 +4,16 @@ import io
 import json
 import tempfile
 import threading
+import time
 import unittest
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 
-from agenda import conexiones, modelo, servidor, tiktok
+from agenda import celular, conexiones, modelo, servidor
 from agenda.agenda import Agenda
 from agenda.almacen import Almacen
 from agenda.modelo import Invalido
-from agenda.reparto import Reparto
 
 MP4 = b"\0\0\0\x18ftypmp42" + b"\0" * 50
 
@@ -24,6 +25,7 @@ def en(minutos):
 class NubeFalsa:
     def __init__(self):
         self.avisos, self.estado, self.credenciales, self.videos = {}, {}, {}, set()
+        self.buzon, self.lista, self.reporte = set(), None, None
 
     def subir_video(self, ident, ruta): self.videos.add(ident)
     def guardar_publicacion(self, p): self.ultima = json.loads(json.dumps(p))
@@ -35,6 +37,16 @@ class NubeFalsa:
     def borrar_estado(self, ident, red): del self.estado[ident][red]
     def guardar_credencial(self, nombre, valor): self.credenciales[nombre] = valor
     def borrar_credencial(self, nombre): self.credenciales.pop(nombre, None)
+    def leer_buzon(self): return self.reporte
+    def enlaces_buzon(self): return {"siguiente": "https://x", "reporte": "https://y"}
+
+    def subir_al_buzon(self, ruta):
+        self.buzon.add(ruta.name)
+        return True
+
+    def escribir_buzon(self, piezas, faltan):
+        self.lista = piezas
+        self.buzon &= faltan
 
 
 class Base(unittest.TestCase):
@@ -133,21 +145,12 @@ class Publicaciones(Base):
 
 
 class TikTok(Base):
+    """TikTok lo publica la persona: el panel solo le pasa el video, por AWS o por el cable."""
+
     def setUp(self):
         super().setUp()
-        self.subidas = []
-        self.falla = []
-
-        def programar(perfil, usuario, video, texto, cuando, ia, antes, captura):
-            if self.falla:
-                raise self.falla.pop(0)
-            antes()
-            self.subidas.append((usuario, texto, cuando, ia))
-        for p in (mock.patch.object(tiktok, "programar", programar),
-                  mock.patch("agenda.reparto.CERROJO", 0)):  # un panel abierto no debe frenar las pruebas
-            p.start()
-            self.addCleanup(p.stop)
-        self.reparto = Reparto(self.agenda)
+        self.archivos = {}  # lo que hay en el celular falso
+        self.celular = celular.Celular(self.agenda.almacen, self.nube, "adb")
 
     def agendada(self, minutos=60):
         p = self.agenda.guardar(self.datos(redes={"tiktok": {"cuando": en(minutos)}}))
@@ -157,61 +160,102 @@ class TikTok(Base):
     def estado(self):
         return self.agenda.resumen()["publicaciones"][0]["redes"]["tiktok"]["estado"]["estado"]
 
-    def test_funciona_sin_aws(self):
-        self.agenda.nube = None
-        self.agendada()
-        self.assertEqual(self.reparto.pasada(), 1)
-        self.assertEqual(self.estado(), "en_red")
+    def correr(self, *orden, limite=0):
+        ruta = orden[-1].rsplit("/", 1)[-1]
+        if orden[0] == "devices":
+            return 0, "List of devices attached\nS1\tdevice\nS2\tunauthorized\n"
+        if "pm" in orden:
+            return 0, f"package:/x/{celular.APP}/base.apk"
+        if orden[0] == "push":
+            self.archivos[ruta] = Path(orden[1]).read_bytes()
+        elif "mv" in orden:
+            self.archivos[ruta] = self.archivos.pop(ruta + ".parte")
+        elif ruta not in self.archivos:
+            return 1, ""
+        elif "stat" in orden:
+            return 0, f"{len(self.archivos[ruta])}\n"
+        elif "cat" in orden:
+            return 0, self.archivos[ruta].decode()
+        return 0, ""
 
-    def test_la_etiqueta_de_ia_se_decide_aparte(self):
-        for datos in ({"ia": True}, {"ia": True, "ia_tiktok": False}):
-            p = self.agenda.guardar({**self.datos(redes={"tiktok": {"cuando": en(60)}}), **datos})
-            self.agenda.agendar(p["id"])
-            self.reparto.pasada()
-        self.assertEqual([s[3] for s in self.subidas], [True, False])
+    def por_cable(self):
+        with mock.patch.object(self.celular, "_correr", self.correr):
+            return self.celular.pasada_cable()
 
-    def test_no_se_sube_dos_veces(self):
-        self.agendada()
-        self.reparto.pasada()
-        self.reparto.pasada()
-        self.assertEqual(len(self.subidas), 1)
+    def piezas(self):
+        return json.loads(self.archivos["entrada.json"])["piezas"]
 
-    def test_espera_a_que_falten_diez_dias(self):
-        self.agendada(60 * 24 * 12)
-        self.assertEqual((self.reparto.pasada(), self.estado()), (0, "programada"))
-
-    def test_la_hora_queda_en_multiplos_de_cinco(self):
-        self.agendada(63)
-        self.reparto.pasada()
-        self.assertEqual(self.subidas[0][2].minute % 5, 0)
-
-    def test_un_fallo_seguro_se_repite_y_uno_dudoso_no(self):
-        self.falla = [tiktok.NoSeProgramo("x")]
-        self.agendada()
-        self.assertEqual(self.reparto.pasada(), 1)
-        self.falla = [tiktok.Dudoso("x")]
-        ident = self.agendada()
-        self.assertEqual(self.reparto.pasada(), 0)
-        self.assertEqual(self.agenda.almacen.estados_tiktok()[ident]["estado"], "dudosa")
-
-    def test_sin_sesion_no_insiste(self):
-        self.falla = [tiktok.HaceFaltaPersona("x")] * 2
-        ident = self.agendada()
-        self.reparto.pasada()
-        self.assertEqual((self.estado(), len(self.falla)), ("error", 1))
-        self.falla.clear()
-        self.agenda.resolver(ident, "tiktok", "reintentar")
-        self.assertEqual(self.reparto.pasada(), 1)
-
-    def test_cancelar_antes_de_entregarla(self):
-        ident = self.agendada()
-        self.agenda.cancelar(ident)
-        self.assertEqual(self.reparto.pasada(), 0)
-
-    def test_tiktok_no_viaja_a_aws(self):
+    def test_tiktok_no_despierta_a_aws(self):
         p = self.agenda.guardar(self.datos(redes={"instagram": {"cuando": en(60)}, "tiktok": {"cuando": en(60)}}))
         self.agenda.agendar(p["id"])
         self.assertEqual(list(self.nube.avisos), [f"{p['id']}-instagram"])
+
+    def test_viaja_por_aws_y_se_borra_al_llegar(self):
+        ident = self.agendada()
+        self.assertEqual((self.nube.avisos, self.estado()), ({}, "por_enviar"))
+        self.assertEqual(self.celular.pasada_nube(), 1)
+        archivo = self.video["archivo"]
+        self.assertEqual((self.nube.buzon, [p["id"] for p in self.nube.lista]), ({archivo}, [ident]))
+        self.nube.reporte = json.dumps({"momento": 5, "tengo": [archivo], "publicados": {}}).encode()
+        self.assertEqual(self.celular.pasada_nube(), 0)
+        self.assertEqual((self.nube.buzon, self.estado()), (set(), "en_la_app"))
+
+    def test_sin_cambios_no_vuelve_a_escribir_en_aws(self):
+        self.agendada()
+        self.celular.pasada_nube()
+        self.nube.lista = None
+        self.celular.pasada_nube()
+        self.assertIsNone(self.nube.lista)
+        with mock.patch("time.time", return_value=time.time() + celular.RENOVAR + 1):  # salvo para renovar los enlaces
+            self.celular.pasada_nube()
+        self.assertIsNotNone(self.nube.lista)
+
+    def test_lo_publicado_se_apunta_y_se_puede_devolver(self):
+        ident = self.agendada()
+        self.nube.reporte = json.dumps({"momento": 5, "tengo": [], "publicados": {ident: 1, "ajeno": 1}}).encode()
+        self.celular.pasada_nube()
+        self.assertEqual((self.estado(), self.nube.lista), ("publicada", []))
+        self.assertNotIn("ajeno", self.agenda.almacen.estados_tiktok())
+        self.archivos["reporte.json"] = json.dumps({"momento": 4, "tengo": [], "publicados": {ident: 0}}).encode()
+        self.por_cable()
+        self.assertEqual(self.estado(), "publicada")  # ese reporte es más viejo
+        self.archivos["reporte.json"] = json.dumps({"momento": 6, "tengo": [], "publicados": {ident: 0}}).encode()
+        self.por_cable()
+        self.assertEqual(([p["id"] for p in self.piezas()], self.estado()), ([ident], "en_la_app"))
+
+    def test_por_cable_sin_aws(self):
+        self.agenda.nube = self.celular.nube = None
+        ident = self.agendada()
+        self.assertEqual((self.por_cable(), [p["id"] for p in self.piezas()]), (1, [ident]))
+        self.assertEqual((self.archivos[self.video["archivo"]], self.estado()), (MP4, "en_la_app"))
+        self.assertEqual((self.por_cable(), self.celular.pasada_nube()), (0, 0))
+
+    def test_lo_que_paso_por_cable_no_se_sube(self):
+        self.agendada()
+        self.archivos[self.video["archivo"]] = MP4  # ya estaba desde antes
+        self.assertEqual(self.por_cable(), 0)
+        self.assertEqual((self.celular.pasada_nube(), self.nube.buzon), (0, set()))
+
+    def test_lo_cancelado_se_quita_del_celular(self):
+        ident = self.agendada()
+        self.celular.pasada_nube()
+        self.agenda.cancelar(ident)
+        self.celular.pasada_nube()
+        self.assertEqual((self.nube.lista, self.nube.buzon), ([], set()))
+
+    def test_avisa_cuando_ya_toca_publicarla(self):
+        ident = self.agendada()
+        self.por_cable()
+        p = self.agenda.almacen.publicacion(ident)
+        p["redes"]["tiktok"]["cuando"] = en(-5)
+        self.agenda.almacen.guardar_publicacion(p)
+        self.assertEqual(self.estado(), "te_toca")
+
+    def test_conectar_solo_pide_el_usuario(self):
+        self.agenda.conectar_tiktok("mi-marca", "mi.usuario")
+        self.assertEqual((self.agenda.almacen.cuentas()["mi-marca"]["redes"]["tiktok"]["usuario"], self.nube.credenciales), ("mi.usuario", {}))
+        with self.assertRaises(Invalido):
+            self.agenda.conectar_tiktok("mi-marca", "con espacio")
 
 
 class Cuentas(Base):

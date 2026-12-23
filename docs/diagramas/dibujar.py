@@ -128,13 +128,11 @@ def arquitectura():
     d.flecha((696, 470), (985, 470), (985, 285), (1058, 285)); d.flecha((985, 425), (1058, 425)); d.flecha((985, 470), (985, 565), (1058, 565)); d.paso(870, 470, 6)
     d.flecha((696, 452), (780, 452), (780, 390)); d.flecha((696, 488), (780, 488), (780, 634)); d.paso(780, 560, 7)
     d.flecha((816, 670), (985, 670), (985, 730), (1058, 730))
-    d.flecha((215, 800), (215, 915), (1058, 915)); d.paso(610, 915, 8)
-    d.rotulo(760, 905, "programado hasta 10 días antes")
+    d.flecha((424, 300), (345, 300), (345, 915), (1058, 915), doble=True); d.paso(610, 915, 8)
+    d.rotulo(760, 905, "baja los videos de TikTok")
 
     d.nodo(215, 180, "persona", "Tú")
     d.nodo(215, 470, "panel", "Panel", "127.0.0.1:4340\nborradores y videos")
-    d.nodo(215, 700, "chrome", "Chrome", "tu sesión de TikTok,\nun perfil por cuenta")
-    d.flecha((215, 565), (215, 664))
     d.nodo(456, 280, "s3", "Amazon S3", "videos, textos\ny estados", ALMACEN)
     d.nodo(456, 470, "reloj", "EventBridge\nScheduler", "un aviso por red", INTEGRACION)
     d.nodo(456, 670, "parametros", "Parameter Store", "Systems Manager", INTEGRACION)
@@ -142,7 +140,7 @@ def arquitectura():
     d.nodo(780, 290, "cloudwatch", "CloudWatch", "registros y alarma", INTEGRACION)
     d.nodo(780, 670, "sns", "Amazon SNS", "si algo no sale", INTEGRACION)
     d.nodo(1095, 285 - 20, "instagram", "Instagram"); d.nodo(1095, 425 - 15, "facebook", "Facebook"); d.nodo(1095, 565 - 15, "youtube", "YouTube")
-    d.nodo(1095, 740, "correo", "Tu correo"); d.nodo(1095, 905, "tiktok", "TikTok Studio")
+    d.nodo(1095, 740, "correo", "Tu correo"); d.nodo(1095, 905, "tiktok", "Tu celular")
 
     d.leyenda(1215, 175, 390, [
         "Eliges el video, las redes y la hora. Mientras no agendes, todo se queda en tu computadora.",
@@ -152,28 +150,9 @@ def arquitectura():
         "La función confirma que la hora sigue siendo la misma, reserva la red para no publicar dos veces y toma el permiso cifrado.",
         "Publica por la API oficial y guarda el enlace. Cuando sale en todas, borra el video de S3.",
         "Si algo falla, se registra y te llega un correo. Lo dudoso no se repite solo: lo decides tú.",
-        "TikTok va aparte: el panel llena TikTok Studio con tu sesión, y TikTok lo publica a la hora.",
+        "TikTok va aparte: la app de tu celular baja el video, te avisa a su hora y lo publicas con un botón.",
     ], 49)
     d.guardar("arquitectura.svg")
-
-
-def tiktok():
-    d = Lienzo(1640, 560, "Cómo se programa en TikTok", "Lo hace tu computadora, una sola vez por video; después ya puedes apagarla")
-    d.grupo(40, 120, 1230, 270, "Tu computadora", GRIS)
-    xs = [150, 380, 610, 840, 1070]
-    nodos = [("panel", "Agendas", "queda en espera"), ("espera", "Reparto", "revisa qué está a\nmenos de 10 días"), ("revisar", "Comprueba\nla cuenta", "si no es la tuya,\nno sube nada"),
-             ("formulario", "Llena TikTok Studio", "video, texto, etiqueta\nde IA, día y hora"), ("chrome", "Relee y programa", "pulsa una sola vez")]
-    for i, (x, (dib, n, t)) in enumerate(zip(xs, nodos), 1):
-        if i > 1:
-            d.flecha((xs[i - 2] + 40, 220), (x - 40, 220))
-        d.nodo(x, 220, dib, n, t)
-        d.paso(x - 36, 184, i)
-    d.flecha((1110, 220), (1398, 220)); d.rotulo(1330, 208, "programado")
-    d.nodo(1440, 220, "tiktok", "TikTok", "lo publica a la hora,\ncon todo apagado")
-    d.flecha((840, 350), (840, 455), color=SEGURIDAD, rayas=True)
-    d.texto(840, 482, "Si un dato no coincide, se detiene y guarda una captura", 15, SEGURIDAD, "middle", 600)
-    d.texto(840, 504, "Nada se programa: puedes reintentar sin riesgo", 14, GRIS, "middle")
-    d.guardar("tiktok.svg")
 
 
 def seguridad():
@@ -187,7 +166,6 @@ def seguridad():
     d.flecha((500, 335), (500, 450), (824, 450), color="#1B7742"); d.rotulo(660, 440, "solo puede despertarla", color="#1B7742")
     d.flecha((896, 450), (1398, 450)); d.rotulo(1310, 440, "HTTPS")
     d.nodo(170, 250, "panel", "Panel", "solo en 127.0.0.1")
-    d.nodo(170, 440, "chrome", "Sesiones de TikTok", "nunca salen de aquí")
     d.nodo(500, 250, "llave", "Usuario de IAM", "solo alcanza la agenda", SEGURIDAD)
     d.nodo(860, 250, "parametros", "Parameter Store", "cifrado con KMS", INTEGRACION)
     d.nodo(860, 450, "lambda", "AWS Lambda", "con su propio rol", COMPUTO)
@@ -197,5 +175,4 @@ def seguridad():
 
 if __name__ == "__main__":
     arquitectura()
-    tiktok()
     seguridad()

@@ -1,9 +1,9 @@
 // La primera pantalla: qué sigue, cómo va cada cuenta y qué salió.
-import { avatar, cuandoCae, cuentaDe, cuentasALaVista, dia, ESTADOS, enlace, estado, falta, grupoDe, h, hora, miniatura, primera, publicacionesDe } from './base.js';
+import { avatar, cuandoCae, cuentaDe, cuentasALaVista, dia, ESTADOS, enlace, estado, falta, grupoDe, h, hora, miniatura, POR_SALIR, primera, publicacionesDe } from './base.js';
 import { icono } from './iconos.js';
 import { fila } from './vistas.js';
 
-const PENDIENTES = ['programada', 'en_red', 'atrasada'];
+const PENDIENTES = [...POR_SALIR, 'atrasada'];
 const seccion = (titulo, ...dentro) => h('section', { class: 'panel bloque', 'aria-label': titulo }, h('h2', {}, titulo), dentro);
 
 /** Lo que falta por salir, en orden, con la hora de la próxima red. */
@@ -34,7 +34,7 @@ function siguiente({ p, cuando }) {
       h('h3', {}, p.titulo), !estado.cuenta && h('span', { class: 'quien' }, avatar(c, 'chico'), c.nombre),
       h('ul', { class: 'salidas' }, Object.entries(p.redes).sort(([, a], [, b]) => a.cuando.localeCompare(b.cuando)).map(([red, r]) => h('li', {},
         icono(red), h('span', { class: 'crece' }, estado.datos.redes[red].nombre),
-        h('span', { class: `como ${r.estado.estado}` }, r.estado.estado === 'programada' ? hora(r.cuando) : ESTADOS[r.estado.estado])))),
+        h('span', { class: `como ${r.estado.estado}` }, ['programada', 'en_la_app'].includes(r.estado.estado) ? hora(r.cuando) : ESTADOS[r.estado.estado])))),
       h('a', { class: 'boton', href: `#editar/${p.id}` }, 'Abrir')));
 }
 

@@ -9,12 +9,12 @@
 | Permisos de tus redes | Parameter Store de AWS, cifrados | Solo la función |
 | Datos de tu app de Google | Parameter Store, cifrados | La función y el panel |
 | Llave de AWS del panel | `~/.aws/credentials` | Tu usuario de la computadora |
-| Sesiones de TikTok | `datos/navegador/`, un perfil de Chrome por cuenta | Tu usuario de la computadora |
+| Enlaces del celular | Dentro de la app, vencen a los siete días | Tu celular |
 | Videos y textos | `datos/` y una cubeta privada de S3 | Tú |
 
 El panel **escribe** los permisos de tus redes, pero no puede volver a leerlos. Tampoco puede tocar otra cosa de tu cuenta de AWS: su usuario solo alcanza los recursos de la agenda.
 
-**No compartas la carpeta `datos/navegador/`**: quien la tenga puede entrar a tus TikTok sin contraseña.
+La app del celular **no tiene llaves de AWS ni tu sesión de TikTok**. Sus enlaces solo alcanzan los videos de TikTok pendientes y el reporte de lo publicado.
 
 `datos/`, `agenda-aws.json` y los `.env` están en `.gitignore`. Si haces un *fork*, no los subas.
 
@@ -29,7 +29,7 @@ No lo publiques en internet ni lo pongas detrás de un túnel: no está hecho pa
 - **La llave de AWS**: `bash aws/desplegar.sh nueva-llave` en CloudShell. La anterior muere en el momento.
 - **El token de Meta**: revócalo en el usuario del sistema y conecta de nuevo.
 - **YouTube**: quita la app en <https://myaccount.google.com/permissions>.
-- **TikTok**: cierra esa sesión en TikTok → Configuración → Seguridad → Administrar dispositivos.
+- **Perdiste el celular**: cambia la llave de AWS como arriba; los enlaces de la app mueren con ella.
 
 ## Avisar de un fallo
 

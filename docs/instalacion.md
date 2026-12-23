@@ -56,7 +56,7 @@ Copia la carpeta `datos/` y crea una llave nueva con `bash agenda-publicaciones/
 |---|---|
 | «El puerto 4340 está ocupado» | El panel ya está abierto, o usa `python -m agenda --puerto 4341`. Si cambias de puerto, conecta YouTube con ese mismo |
 | Una publicación «atrasada» | Pasaron diez minutos y AWS no la atendió. Mira los registros de la función `agenda-publicar` en CloudWatch |
-| TikTok «no salió» | Mira la captura en `datos/capturas/`. Si pide iniciar sesión, vuelve a conectar esa cuenta |
+| TikTok sigue en «va para tu celular» | Abre la app con internet. Si pide el cable, conéctalo una vez con el panel abierto |
 | «No salió» | El panel dice el motivo. Corrígelo y pulsa **Reintentar** |
 | Salió en Facebook o Instagram, pero otros no lo ven | La app de Meta está sin publicar. Sigue [estos pasos](conectar-cuentas.md#publica-la-app) |
 | «Revisar» | Pudo publicarse. **Míralo en la red** antes de elegir «Sí salió» o «Reintentar» |

@@ -44,7 +44,7 @@ Todo lo que hay, en galería o en lista:
 2. Suelta el video: MP4 vertical, de hasta 1 GB.
 3. Escribe el título (solo se ve en YouTube) y el texto. Con los logos puedes poner **un texto distinto en una red**.
 4. Elige día y hora. Con **Una hora distinta por red**, cada una lleva la suya.
-5. Marca **Hecho con IA** (TikTok tiene su propio interruptor) o **Para niños** si corresponde. Cada cuenta puede traerlo marcado de inicio.
+5. Marca **Hecho con IA** (en TikTok lo decides al publicar) o **Para niños** si corresponde. Cada cuenta puede traerlo marcado de inicio.
 6. **Guardar borrador** no publica nada. **Agendar** la deja lista.
 
 Cambiar la hora o el texto después es igual: ábrela, corrige y vuelve a agendar.
@@ -55,14 +55,14 @@ Cambiar la hora o el texto después es igual: ábrela, corrige y vuelve a agenda
 |---|---|---|
 | Solo el logo | Programada | Nada |
 | Logo apagado | Borrador | Agendarla cuando quieras |
-| Palomita verde | Publicada, o lista en TikTok | Nada |
+| Palomita verde | Publicada | Nada |
 | Triángulo rojo | No salió, o va atrasada | Ábrela: dice el motivo y trae **Reintentar** |
 | Triángulo ámbar | Pudo salir | **Míralo en la red** antes de elegir |
 
 ## ¿Puedo apagar la computadora?
 
 - **Instagram, Facebook y YouTube**: sí, en cuanto la publicación diga que está programada.
-- **TikTok**: cuando diga **lista en TikTok**. Antes tiene que estar encendida un rato, entre diez días y media hora antes de la publicación.
+- **TikTok**: cuando diga **en tu celular**. De ahí lo publicas tú; si pasa la hora, el panel dice **publícala en tu celular**.
 
 ## Cuentas y redes
 

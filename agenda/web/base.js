@@ -7,8 +7,9 @@ export const $ = (s) => document.querySelector(s);
 export const ESTADOS = {
   borrador: 'borrador', programada: 'programada', procesando: 'publicando…', publicando: 'publicando…',
   publicada: 'publicada', error: 'no salió', dudosa: 'revisar', atrasada: 'atrasada',
-  en_red: 'lista en TikTok', // TikTok la publica por su cuenta a la hora
+  por_enviar: 'va para tu celular', en_la_app: 'en tu celular', te_toca: 'publícala en tu celular', // TikTok: lo publica la persona
 };
+export const POR_SALIR = ['programada', 'por_enviar', 'en_la_app', 'te_toca']; // todavía se puede cambiar o cancelar
 const POR_REVISAR = ['error', 'dudosa', 'atrasada'];
 
 export const estado = {
@@ -108,7 +109,7 @@ export const deCampo = (valor) => `${new Date(valor).toISOString().slice(0, 19)}
 
 // ── Cuentas y publicaciones ─────────────────────────────────────────────────
 
-/** Sin AWS todavía se puede agendar en TikTok, que lo programa esta computadora. */
+/** Sin AWS todavía se puede agendar en TikTok: el video pasa al celular por el cable. */
 export const sePuedeAgendar = () => estado.datos.nube || estado.datos.cuentas.some((c) => c.redes.tiktok);
 export const cuentaDe = (id) => estado.datos.cuentas.find((c) => c.id === id) || { id, nombre: id, color: '#777777', redes: {} };
 export const cuentasALaVista = () => estado.datos.cuentas.filter((c) => !estado.cuenta || c.id === estado.cuenta);
@@ -123,8 +124,7 @@ export const porRevisar = (p) => estados(p).some((e) => POR_REVISAR.includes(e))
 export function grupoDe(p) {
   if (porRevisar(p)) return 'revisar';
   if (estados(p).includes('borrador')) return 'borradores';
-  const terminada = Object.values(p.redes).every((r) => r.estado.estado === 'publicada'
-    || (r.estado.estado === 'en_red' && new Date(r.cuando) < new Date()));
+  const terminada = Object.values(p.redes).every((r) => r.estado.estado === 'publicada');
   return terminada ? 'publicadas' : 'programadas';
 }
 
@@ -133,7 +133,7 @@ export const sellos = (p, redes = Object.keys(p.redes)) => h('span', { class: 's
   const e = p.redes[r].estado.estado;
   const texto = `${estado.datos.redes[r].nombre}: ${ESTADOS[e]}`;
   return h('span', { class: `sello ${e}`, title: texto, role: 'img', 'aria-label': texto },
-    icono(r), POR_REVISAR.includes(e) && icono('alerta'), ['publicada', 'en_red'].includes(e) && icono('listo'));
+    icono(r), POR_REVISAR.includes(e) && icono('alerta'), e === 'publicada' && icono('listo'));
 }));
 
 /** Botones para ver solo una red. */

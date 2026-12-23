@@ -5,6 +5,7 @@ El panel usa un usuario de IAM que solo alcanza los recursos de esta agenda (ver
 import configparser
 import json
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
@@ -47,10 +48,16 @@ class Nube:
         self.config = config
         self.cubeta = config["cubeta"]
         self.s3 = sesion.client("s3")
+        self.firma = sesion.client("s3", config=self._firma_v4())
         self.reloj = sesion.client("scheduler")
         self.ssm = sesion.client("ssm")
         self.funcion = sesion.client("lambda", config=self._paciencia())
         self._estados = {}  # {clave: (etag, contenido)}: solo se vuelve a bajar lo que cambió
+
+    @staticmethod
+    def _firma_v4():
+        from botocore.config import Config
+        return Config(signature_version="s3v4", s3={"addressing_style": "virtual"})
 
     @staticmethod
     def _paciencia():
@@ -95,6 +102,44 @@ class Nube:
         claves += [f"estado/{ident}/{red}.json" for red in publicacion["redes"]]
         for clave in claves:
             self.s3.delete_object(Bucket=self.cubeta, Key=clave)
+
+    # ── El buzón del celular ──
+    # `celular/lista.json` lo escribe el panel y `celular/reporte.json` lo escribe la app.
+    def leer_buzon(self):
+        try:
+            return self.s3.get_object(Bucket=self.cubeta, Key="celular/reporte.json")["Body"].read()
+        except self.s3.exceptions.NoSuchKey:
+            return None
+
+    def subir_al_buzon(self, ruta):
+        clave = f"celular/{ruta.name}"
+        r = self.s3.list_objects_v2(Bucket=self.cubeta, Prefix=clave)
+        if any(o["Size"] == ruta.stat().st_size for o in r.get("Contents", [])):
+            return False
+        self.s3.upload_file(str(ruta), self.cubeta, clave, ExtraArgs={"ContentType": "video/mp4"})
+        return True
+
+    def escribir_buzon(self, piezas, faltan):
+        """Deja la lista con un enlace para cada video que falta, y borra los que el celular ya no necesita."""
+        lista = {"hecha": int(time.time() * 1000), **self.enlaces_buzon(), "piezas": [
+            {**p, "url": self._firmar("get_object", f"celular/{p['archivo']}")} if p["archivo"] in faltan else p
+            for p in piezas]}
+        self.s3.put_object(Bucket=self.cubeta, Key="celular/lista.json", ContentType="application/json",
+                           Body=json.dumps(lista, ensure_ascii=False).encode())
+        r = self.s3.list_objects_v2(Bucket=self.cubeta, Prefix="celular/")
+        for clave in [o["Key"] for o in r.get("Contents", [])]:
+            nombre = clave.removeprefix("celular/")
+            if nombre.endswith(".mp4") and nombre not in faltan:
+                self.s3.delete_object(Bucket=self.cubeta, Key=clave)
+
+    def enlaces_buzon(self):
+        """Con esto la app lee la próxima lista y deja su reporte, sin tener llaves de AWS."""
+        return {"siguiente": self._firmar("get_object", "celular/lista.json"),
+                "reporte": self._firmar("put_object", "celular/reporte.json")}
+
+    def _firmar(self, accion, clave):
+        return self.firma.generate_presigned_url(accion, Params={"Bucket": self.cubeta, "Key": clave},
+                                                 ExpiresIn=7 * 24 * 3600)  # el máximo que permite S3
 
     # ── Qué pasó ──
     def estados(self):

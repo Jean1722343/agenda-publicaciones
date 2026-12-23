@@ -17,4 +17,4 @@ En total, **menos de medio dólar al mes**. La plantilla crea un presupuesto de 
 
 Instagram, Facebook y YouTube no cobran por usar su API. YouTube permite unas 100 subidas diarias por proyecto.
 
-TikTok tampoco: se programa con su propia página desde tu computadora.
+TikTok tampoco: lo publicas desde tu celular. Sus videos pasan por S3 y se borran en cuanto llegan, así que solo suman fracciones de centavo; con el cable conectado, nada.

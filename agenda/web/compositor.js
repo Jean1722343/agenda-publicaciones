@@ -1,5 +1,5 @@
 // La página para crear o editar una publicación, con la vista previa de cada red al lado.
-import { api, avatar, cuentaDe, deCampo, dia, enlace, estado, estados, ESTADOS, h, hora, mensaje, ocupado, paraCampo, primera, sePuedeAgendar } from './base.js';
+import { api, avatar, cuentaDe, deCampo, dia, enlace, estado, estados, ESTADOS, h, hora, mensaje, ocupado, paraCampo, POR_SALIR, primera, sePuedeAgendar } from './base.js';
 import { icono } from './iconos.js';
 import { cargar, salir } from './app.js';
 
@@ -10,7 +10,7 @@ export const cambios = { hay: false };
 
 export function compositor(p, fecha) {
   const { redes: REDES, cuentas, nube } = estado.datos;
-  const atendida = (red) => p?.redes[red] && !['borrador', 'programada', 'atrasada'].includes(p.redes[red].estado.estado);
+  const atendida = (red) => p?.redes[red] && !['borrador', 'atrasada', ...POR_SALIR].includes(p.redes[red].estado.estado);
   const atendidas = Object.keys(p?.redes || {}).filter(atendida);
   let ident = p?.id; // aparte de `p`: al guardar una nueva por primera vez ya se conoce su id
   let video = p?.video;
@@ -47,7 +47,6 @@ export function compositor(p, fecha) {
     },
   });
   const ia = h('input', { type: 'checkbox', role: 'switch', checked: !!p?.ia, onchange: tocar });
-  const iaTiktok = h('input', { type: 'checkbox', role: 'switch', checked: !!(p?.ia_tiktok ?? p?.ia), onchange: tocar });
   const ninos = h('input', { type: 'checkbox', role: 'switch', checked: !!p?.ninos, onchange: tocar });
 
   // ── Cuenta y redes ──
@@ -65,7 +64,7 @@ export function compositor(p, fecha) {
         texto: porRed[red]?.texto ?? (previa?.texto || ''),
       };
     }
-    if (porDefecto) { ia.checked = c.ia; iaTiktok.checked = c.ia_tiktok ?? c.ia; ninos.checked = c.ninos; }
+    if (porDefecto) { ia.checked = c.ia; ninos.checked = c.ninos; }
     separar.checked = Object.values(porRed).some((f) => f.propia);
     pintarTodo();
   }
@@ -98,7 +97,7 @@ export function compositor(p, fecha) {
     if (accion === 'reintentar' && p.redes[red].estado.estado === 'dudosa' && !confirm('¿Ya revisaste que NO se publicó? Si sí salió, quedará repetida.')) return;
     try {
       await ocupado(ev.currentTarget, 'Un momento…', () => api('POST', `/api/publicaciones/${p.id}/${red}/${accion}`));
-      await terminar(accion !== 'reintentar' ? 'Anotado.' : red === 'tiktok' ? 'Se vuelve a intentar ahora.' : 'Sale en un par de minutos.');
+      await terminar(accion !== 'reintentar' ? 'Anotado.' : 'Sale en un par de minutos.');
     } catch (x) { error.textContent = x.message; }
   };
   const filaAtendida = (red) => {
@@ -229,7 +228,7 @@ export function compositor(p, fecha) {
   // ── Guardar y agendar ──
   async function guardar() {
     if (!video) throw new Error('Falta el video');
-    const d = { cuenta: cuenta.id, titulo: titulo.value, texto: texto.value, video, ia: ia.checked, ia_tiktok: iaTiktok.checked, ninos: ninos.checked, redes: {} };
+    const d = { cuenta: cuenta.id, titulo: titulo.value, texto: texto.value, video, ia: ia.checked, ninos: ninos.checked, redes: {} };
     for (const red of activas()) {
       const f = porRed[red];
       if (!f.cuando) throw new Error(`Falta la hora de ${REDES[red].nombre}`);
@@ -265,7 +264,8 @@ export function compositor(p, fecha) {
     const conTikTok = porRed.tiktok?.activa;
     await guardar();
     await api('POST', `/api/publicaciones/${ident}/agendar`);
-    return conTikTok ? 'Agendada. TikTok queda listo cuando diga «lista en TikTok».' : 'Agendada. Sale aunque apagues la computadora.';
+    if (!conTikTok) return 'Agendada. Sale aunque apagues la computadora.';
+    return estado.datos.nube ? 'Agendada. El de TikTok llega solo a tu celular.' : 'Agendada. Conecta tu celular por USB para pasarle el de TikTok.';
   });
 
   const seccion = (nombre, ...dentro) => h('section', { class: 'panel paso' }, nombre && h('h3', {}, nombre), dentro);
@@ -279,15 +279,14 @@ export function compositor(p, fecha) {
       editables().length > 0 && seccion('Cuándo', h('label', { class: 'campo' }, 'Día y hora', general),
         h('label', { class: 'interruptor' }, h('span', {}, 'Una hora distinta por red'), separar), zonaHoras),
       seccion('Etiquetas', h('label', { class: 'interruptor' }, h('span', {}, 'Hecho con IA', h('small', {}, 'Etiqueta en Instagram y YouTube.')), ia),
-        h('label', { class: 'interruptor' }, h('span', {}, 'Hecho con IA en TikTok', h('small', {}, 'TikTok la pide si algo hecho con IA parece real.')), iaTiktok),
         h('label', { class: 'interruptor' }, h('span', {}, 'Para niños', h('small', {}, 'Solo lo usa YouTube, y quita los comentarios.')), ninos))),
     h('aside', { class: 'previa', 'aria-label': 'Vista previa' }, h('div', { class: 'barra' }, h('h3', { class: 'crece' }, 'Vista previa'), verRedes), pantalla),
     h('div', { class: 'pie fijo' }, error,
       p && h('button', {
-        class: 'boton borrar', type: 'button', onclick: (e) => confirm(`¿Borrar «${p.titulo}» del panel? No sale en las redes pendientes. Lo ya publicado, y lo que esté listo en TikTok, se quita en la propia red.`)
+        class: 'boton borrar', type: 'button', onclick: (e) => confirm(`¿Borrar «${p.titulo}» del panel? No sale en las redes pendientes. Lo ya publicado se quita en la propia red.`)
           && accion('Borrando…', () => api('DELETE', `/api/publicaciones/${p.id}`).then(() => ''), 'Publicación borrada.', false)(e),
       }, 'Borrar'),
-      p && estados(p).includes('programada') && h('button', {
+      p && estados(p).some((e) => POR_SALIR.includes(e)) && h('button', {
         class: 'boton', type: 'button', onclick: accion('Cancelando…', () => api('POST', `/api/publicaciones/${p.id}/cancelar`).then(() => ''), 'Cancelada. Quedó como borrador.', false),
       }, 'No publicar'),
       h('span', { class: 'crece' }),

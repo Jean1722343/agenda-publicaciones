@@ -13,8 +13,6 @@ REDES = {
 TITULO = 100                      # tope de YouTube
 VIDEO = 1024 ** 3                 # 1 GB, el tope de los reels
 ANTICIPACION = timedelta(minutes=2)
-ANTICIPACION_TIKTOK = timedelta(minutes=30)          # al agendar: hay que alcanzar a subirlo
-ANTICIPACION_TIKTOK_MINIMA = timedelta(minutes=20)   # al entregarlo: TikTok pide quince
 
 
 class Invalido(Exception):
@@ -63,7 +61,6 @@ def cuenta(datos, anterior=None):
         "nombre": nombre[:60],
         "color": color,
         "ia": bool(datos.get("ia")),        # valores con los que nace cada publicación de esta cuenta
-        "ia_tiktok": bool(datos.get("ia_tiktok", datos.get("ia"))),
         "ninos": bool(datos.get("ninos")),
         "redes": anterior["redes"] if anterior else {},
     }
@@ -93,8 +90,6 @@ def publicacion(datos, cuentas, anterior=None):
         if red == "youtube" and re.search(r"[<>]", propio or texto):
             raise Invalido("YouTube no acepta < ni > en el texto")
         cuando = a_fecha(destino.get("cuando"))
-        if red == "tiktok":  # TikTok Studio solo ofrece horas de cinco en cinco minutos
-            cuando = cuando.replace(minute=cuando.minute // 5 * 5, second=0)
         redes[red] = {"cuando": a_texto(cuando), "texto": propio, "programada": False}
     if not redes:
         raise Invalido("Marca al menos una red")
@@ -107,7 +102,6 @@ def publicacion(datos, cuentas, anterior=None):
         "video": {"archivo": video["archivo"], "nombre": str(video.get("nombre", ""))[:120],
                   "bytes": int(video.get("bytes") or 0)},
         "ia": bool(datos.get("ia")),
-        "ia_tiktok": bool(datos.get("ia_tiktok", datos.get("ia"))),  # TikTok se decide aparte
         "ninos": bool(datos.get("ninos")),
         "redes": redes,
     }

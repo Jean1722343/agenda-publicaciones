@@ -46,7 +46,10 @@ def preparar(carpeta):
             agenda.agendar(p["id"])
         elif como != "borrador":
             for red in p["redes"]:
-                agenda.nube.poner_estado(p["id"], red, {"estado": "publicada", "momento": 0})
+                if red == "tiktok":
+                    agenda.almacen.poner_estado_tiktok(p["id"], {"estado": "publicada"})
+                else:
+                    agenda.nube.poner_estado(p["id"], red, {"estado": "publicada", "momento": 0})
         if como == "error":
             agenda.nube.poner_estado(p["id"], "instagram", {
                 "estado": "error", "momento": 0, "error": "El permiso de esta cuenta caducó. Vuelve a conectarla"})

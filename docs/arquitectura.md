@@ -29,22 +29,15 @@ Ese es el camino de Instagram, Facebook y YouTube. TikTok tiene otro.
 
 ## TikTok
 
-![Los cinco pasos para programar en TikTok Studio](diagramas/tiktok.svg)
+TikTok no abre su API a una herramienta personal: sus [normas](https://developers.tiktok.com/doc/content-sharing-guidelines/) no aceptan utilidades para subir a cuentas propias, y lo que publica una app sin auditar queda en privado. Por eso el último paso lo da la persona, desde la app de TikTok de su celular. Lo demás es automático:
 
-Los servicios que programan en TikTok, como Buffer, son apps que TikTok auditó: guardan el video en su servidor y, a la hora, llaman a la API. Esa puerta está cerrada para una herramienta personal: las [normas de la API](https://developers.tiktok.com/doc/content-sharing-guidelines/) no aceptan utilidades para subir a cuentas propias, y lo que publica una app sin auditar queda en privado.
+1. Al agendar, `celular.py` sube el video a `celular/` de la misma cubeta y deja ahí una lista con un enlace firmado para cada video que falta.
+2. La [app del celular](celular.md) lee la lista al abrirse y cada hora, baja lo nuevo y contesta con un reporte de lo que tiene y lo que ya se publicó.
+3. Al leer ese reporte, el panel borra de S3 los videos que llegaron y apunta los publicados.
 
-Lo que sí tiene cualquier cuenta de creador es el programador de **TikTok Studio**. El panel lo usa así:
+No despierta a la función ni crea avisos: solo son archivos en S3, y cada video está ahí el rato que tarda en bajar. Con el cable USB conectado pasan directo y ni siquiera se suben.
 
-1. Al agendar, la publicación queda en espera. `reparto.py` revisa cada minuto cuáles están a menos de diez días.
-2. Abre un Chrome con el perfil de esa cuenta y **comprueba el usuario** antes de subir nada.
-3. Sube el video, escribe el texto, pone la etiqueta de IA si toca y elige día y hora. Cada dato se vuelve a leer; si uno no coincide, se detiene.
-4. Pulsa «Programar» una sola vez y espera a que TikTok cambie de página. Sin esa confirmación queda como `dudosa`.
-
-A partir de ahí el video está en los servidores de TikTok, con el estado `en_red`. El panel no vuelve a preguntar si salió. Si algo falla, deja una captura de la pantalla en `datos/capturas/`.
-
-TikTok enseña formularios distintos según la cuenta: `tiktok.py` entiende el selector de fecha con campos y el que estrenó en diciembre de 2026, con botones. Las pruebas cubren los dos.
-
-El riesgo es doble: un cambio de diseño en TikTok Studio puede obligar a ajustar `tiktok.py`, y al ser una automatización no aprobada, TikTok podría limitar la cuenta.
+La app no tiene llaves de AWS. Los enlaces solo sirven para leer esa lista y esos videos y para escribir el reporte, y vencen a los siete días. El panel los renueva a diario mientras se usa; si pasa una semana sin abrirse, hay que conectar el cable una vez.
 
 ## Por qué no publica dos veces
 
@@ -64,13 +57,11 @@ stateDiagram-v2
   procesando --> publicando: justo antes de publicar
   procesando --> error: falló antes, tras 3 intentos
   publicando --> publicada: la red confirma
-  publicando --> en_red: TikTok la programó
   publicando --> dudosa: sin respuesta clara
   error --> programada: reintentar
   dudosa --> programada: revisaste y no salió
   dudosa --> publicada: revisaste y sí salió
   publicada --> [*]
-  en_red --> [*]
 ```
 
 | Estado | Significa |
@@ -80,7 +71,8 @@ stateDiagram-v2
 | `publicada` | La red lo confirmó |
 | `error` | No salió. Se puede reintentar sin riesgo |
 | `dudosa` | Pudo salir. Hay que mirarla |
-| `en_red` | TikTok la tiene programada y la publica por su cuenta |
+
+Los de TikTok son otros, porque lo publica la persona: `por_enviar` (va para el celular), `en_la_app` (ya llegó), `te_toca` (pasó su hora) y `publicada`.
 
 ## Las piezas
 
@@ -90,9 +82,8 @@ stateDiagram-v2
 | `agenda/almacen.py` | Los archivos de `datos/` |
 | `agenda/nube.py` | Todo lo que el panel hace en AWS |
 | `agenda/conexiones.py` | Los pasos para conectar Meta y Google |
-| `agenda/tiktok.py` | Llenar el formulario de TikTok Studio |
-| `agenda/navegador.py` | Manejar Chrome por su protocolo DevTools |
-| `agenda/reparto.py` | Decidir cuándo se entrega cada video a TikTok |
+| `agenda/celular.py` | Pasar los videos de TikTok a la app, por AWS o por el cable |
+| `celular/` | La app para Android |
 | `agenda/agenda.py` | Las acciones: agendar, cancelar, reintentar |
 | `agenda/servidor.py` | El servidor local |
 | `agenda/web/` | La interfaz |
@@ -107,14 +98,14 @@ datos/                         en tu computadora, fuera de Git
   cuentas.json                 las cuentas y el usuario de cada red
   publicaciones/<id>.json      borradores y publicaciones
   videos/                      los MP4
-  tiktok.json                  cómo va cada entrega a TikTok
-  navegador/<cuenta>/          la sesión de TikTok de cada cuenta
-  capturas/                    la pantalla de TikTok cuando algo falló
+  tiktok.json                  lo que ya publicaste en TikTok
+  celular.json                 lo último que contó la app
 
 S3                             solo lo agendado
   publicaciones/<id>.json      lo escribe el panel
   videos/<id>.mp4              se borra cuando ya salió en todas
   estado/<id>/<red>.json       cómo le fue a cada red
+  celular/                     lista, reporte y videos de TikTok que van en camino
 
 Parameter Store
   /agenda/…                    los permisos de cada cuenta, cifrados
@@ -122,7 +113,7 @@ Parameter Store
 
 ## Decisiones
 
-- **API oficiales donde se puede.** Solo TikTok usa el navegador, y desde tu computadora: una sesión abierta en un servidor es más frágil y más fácil de bloquear.
+- **Solo API oficiales.** Donde no hay una para uso personal, como en TikTok, publica la persona.
 - **Un aviso por red**, no un proceso que revise cada minuto: sale a la hora exacta y no se paga nada mientras espera.
 - **Sin base de datos.** Los estados son archivos pequeños en S3.
 

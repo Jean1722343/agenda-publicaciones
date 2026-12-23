@@ -20,9 +20,6 @@
 <rect x="138" y="218" width="64" height="64" fill="#fff"/><g transform="translate(141 221) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="24" rx="2"/><path d="M18 40h12M24 33v7M21 16v10l8-5z"/></g>
 <text x="170" y="302" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Panel</text>
 <text x="170" y="320" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">solo en 127.0.0.1</text>
-<rect x="138" y="408" width="64" height="64" fill="#fff"/><g transform="translate(141 411) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="2"/><path d="M6 17h36M11 13h.1M15 13h.1M19 13h.1"/><path d="M19 23l10 5-10 5z"/></g>
-<text x="170" y="492" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Sesiones de TikTok</text>
-<text x="170" y="510" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">nunca salen de aquí</text>
 <rect x="468" y="218" width="64" height="64" fill="#DD344C"/><g transform="translate(474 224) scale(1.083)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="24" r="8"/><path d="M25 24h16v6M35 24v5"/><circle cx="17" cy="24" r="2"/></g>
 <text x="500" y="302" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Usuario de IAM</text>
 <text x="500" y="320" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">solo alcanza la agenda</text>

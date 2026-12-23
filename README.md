@@ -1,6 +1,6 @@
 # Agenda Publicaciones
 
-Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTube y TikTok**, con varias cuentas a la vez. Tú eliges el video, las redes y la hora; se publica solo, aunque tu computadora esté apagada.
+Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTube y TikTok**, con varias cuentas a la vez. Tú eliges el video, las redes y la hora. Instagram, Facebook y YouTube se publican solos, aunque tu computadora esté apagada; los de TikTok llegan a tu celular y los publicas con un botón.
 
 ![Inicio: el video que sigue, los que vienen después y hasta qué día tiene videos cada cuenta](docs/inicio.png)
 
@@ -25,11 +25,11 @@ Cada pantalla se explica en la [guía del panel](docs/panel.md).
 
 [![Arquitectura en AWS: del panel a S3 y EventBridge Scheduler, que despierta a Lambda para publicar en Instagram, Facebook y YouTube](docs/diagramas/arquitectura.svg)](docs/arquitectura.md)
 
-Instagram, Facebook y YouTube van por sus API oficiales, con permisos que puedes retirar cuando quieras. TikTok va por su propio programador web. Ninguna contraseña pasa por el panel. El detalle está en [arquitectura](docs/arquitectura.md).
+Instagram, Facebook y YouTube van por sus API oficiales, con permisos que puedes retirar cuando quieras. Los videos de TikTok pasan a una [app para Android](docs/celular.md) y los publicas tú desde ahí. Ninguna contraseña pasa por el panel. El detalle está en [arquitectura](docs/arquitectura.md).
 
 ## Pruébalo sin configurar nada
 
-Necesitas Python 3.10 o más nuevo y, para TikTok, Google Chrome.
+Necesitas Python 3.10 o más nuevo.
 
 ```bash
 git clone https://github.com/Jean1722343/agenda-publicaciones.git
@@ -56,11 +56,11 @@ Entran como borradores: no sale nada hasta que pulses **Agendar**.
 
 ## Lo que debes saber antes
 
-- **TikTok se programa con tu computadora.** Su API no aprueba apps hechas para subir videos a las cuentas de uno mismo, así que el panel abre un Chrome y llena TikTok Studio por ti. TikTok deja programar hasta diez días antes: lo más lejano espera en el panel y se entrega cuando le toca. Es automatizar su página y no una vía oficial: puede romperse si cambian el diseño, y TikTok podría limitar la cuenta. [Más detalle](docs/arquitectura.md#tiktok).
+- **TikTok lo publicas tú, con un botón.** Su API no aprueba apps hechas para subir videos a las cuentas de uno mismo. Por eso el panel le pasa cada video a la app de tu celular, que te avisa a su hora y llena TikTok por ti. [Más detalle](docs/arquitectura.md#tiktok).
 - **Instagram tiene que ser cuenta profesional** (creador o empresa) y estar ligada a una página de Facebook.
 - **Solo publica videos MP4**, de hasta 1 GB. En Instagram y Facebook salen como reels.
 - **Facebook e Instagram exigen una app de Meta publicada** para que todos vean lo que sube. Mientras siga «sin publicar», un video puede salir y verlo solo tú. [Cómo se publica](docs/conectar-cuentas.md#publica-la-app).
-- **Estado del proyecto**: probado con cuentas reales en las cuatro redes en diciembre de 2026. Además tiene pruebas automáticas con AWS y las redes simuladas, y TikTok se prueba con un Chrome real contra una copia de su formulario. Empieza con un video que no te importe.
+- **Estado del proyecto**: probado con cuentas reales en las cuatro redes en diciembre de 2026. Además tiene pruebas automáticas con AWS y las redes simuladas. Empieza con un video que no te importe.
 
 ## Documentación
 
@@ -69,6 +69,7 @@ Entran como borradores: no sale nada hasta que pulses **Agendar**.
 | [Guía del panel](docs/panel.md) | Qué hace cada pantalla y qué significa cada estado |
 | [Instalación](docs/instalacion.md) | Montar AWS, conectar el panel, actualizar y desinstalar |
 | [Conectar cuentas](docs/conectar-cuentas.md) | Meta, YouTube y TikTok, paso a paso |
+| [La app del celular](docs/celular.md) | Instalarla, emparejarla y publicar en TikTok |
 | [Arquitectura](docs/arquitectura.md) | Diagramas, cómo está hecho y por qué así |
 | [Costos](docs/costos.md) | Qué se paga y cuánto |
 | [Seguridad](docs/seguridad.md) | Dónde vive cada credencial y qué hacer si se filtra |

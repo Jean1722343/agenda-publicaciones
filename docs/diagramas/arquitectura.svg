@@ -21,8 +21,7 @@
 <path d="M696 452L780 452L780 390" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
 <path d="M696 488L780 488L780 634" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
 <path d="M816 670L985 670L985 730L1058 730" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
-<path d="M215 800L215 915L1058 915" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
-<path d="M215 565L215 664" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)"/>
+<path d="M424 300L345 300L345 915L1058 915" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#p)" marker-start="url(#p)"/>
 <text x="40" y="52" font-size="28" fill="#232F3E" text-anchor="start" font-weight="700">Agenda Publicaciones en AWS</text>
 <text x="40" y="80" font-size="16" fill="#5A6B86" text-anchor="start" font-weight="400">Un video sale en cada red a su hora, con la computadora apagada</text>
 <circle cx="215" cy="325" r="13" fill="#232F3E"/>
@@ -44,17 +43,13 @@
 <text x="780" y="565" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">7</text>
 <circle cx="610" cy="915" r="13" fill="#232F3E"/>
 <text x="610" y="920" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">8</text>
-<text x="760" y="905" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">programado hasta 10 días antes</text>
+<text x="760" y="905" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">baja los videos de TikTok</text>
 <rect x="183" y="148" width="64" height="64" fill="#fff"/><g transform="translate(186 151) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="15" r="7"/><path d="M9 40c1-10 7-14 15-14s14 4 15 14z"/></g>
 <text x="215" y="232" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Tú</text>
 <rect x="183" y="438" width="64" height="64" fill="#fff"/><g transform="translate(186 441) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="24" rx="2"/><path d="M18 40h12M24 33v7M21 16v10l8-5z"/></g>
 <text x="215" y="522" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Panel</text>
 <text x="215" y="540" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">127.0.0.1:4340</text>
 <text x="215" y="556" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">borradores y videos</text>
-<rect x="183" y="668" width="64" height="64" fill="#fff"/><g transform="translate(186 671) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="2"/><path d="M6 17h36M11 13h.1M15 13h.1M19 13h.1"/><path d="M19 23l10 5-10 5z"/></g>
-<text x="215" y="752" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Chrome</text>
-<text x="215" y="770" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">tu sesión de TikTok,</text>
-<text x="215" y="786" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">un perfil por cuenta</text>
 <rect x="424" y="248" width="64" height="64" fill="#7AA116"/><g transform="translate(430 254) scale(1.083)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="24" cy="13" rx="14" ry="4.5"/><path d="M10 13l4 23c.5 2 4.500 3.500 10 3.500s9.500-1.500 10-3.500l4-23M24 24l14.500 5.500c2 1 .5 3-2.500 2.500"/><circle cx="24" cy="24" r="1.800"/></g>
 <text x="456" y="332" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Amazon S3</text>
 <text x="456" y="350" font-size="13" fill="#5A6B86" text-anchor="middle" font-weight="400">videos, textos</text>
@@ -84,7 +79,7 @@
 <rect x="1063" y="708" width="64" height="64" fill="#fff"/><g transform="translate(1066 711) scale(1.21)" fill="none" stroke="#232F3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="12" width="34" height="24" rx="2"/><path d="M8 14l16 12 16-12"/></g>
 <text x="1095" y="792" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Tu correo</text>
 <rect x="1063" y="873" width="64" height="64" fill="#fff"/><path transform="translate(1071 881) scale(2)" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" fill="#111111"/>
-<text x="1095" y="957" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">TikTok Studio</text>
+<text x="1095" y="957" font-size="15" fill="#232F3E" text-anchor="middle" font-weight="600">Tu celular</text>
 <circle cx="1228" cy="184" r="13" fill="#232F3E"/>
 <text x="1228" y="189" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">1</text>
 <text x="1255" y="189" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Eliges el video, las redes y la hora. Mientras no</text>
@@ -115,5 +110,6 @@
 <text x="1255" y="569" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">Lo dudoso no se repite solo: lo decides tú.</text>
 <circle cx="1228" cy="604" r="13" fill="#232F3E"/>
 <text x="1228" y="609" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">8</text>
-<text x="1255" y="609" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">TikTok va aparte: el panel llena TikTok Studio con</text>
-<text x="1255" y="629" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">tu sesión, y TikTok lo publica a la hora.</text></svg>
+<text x="1255" y="609" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">TikTok va aparte: la app de tu celular baja el</text>
+<text x="1255" y="629" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">video, te avisa a su hora y lo publicas con un</text>
+<text x="1255" y="649" font-size="15" fill="#232F3E" text-anchor="start" font-weight="400">botón.</text></svg>
