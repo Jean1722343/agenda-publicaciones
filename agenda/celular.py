@@ -1,8 +1,8 @@
-"""Le pasa los videos de TikTok a la app del celular, y apunta aquí los que ya se publicaron.
+"""Le pasa los videos e imágenes de TikTok a la app del celular, y apunta aquí los que ya se publicaron.
 
 Van por dos caminos, y los dos dejan la misma lista:
 
-- **AWS**: cada video espera en `celular/` de la cubeta hasta que el celular avisa que ya lo tiene, y ahí se
+- **AWS**: cada archivo espera en `celular/` de la cubeta hasta que el celular avisa que ya lo tiene, y ahí se
   borra. La app no tiene llaves de AWS: usa enlaces firmados que duran siete días y se renuevan con cada lista.
 - **El cable USB**, con `adb`. Empareja la app la primera vez y sirve aunque no haya AWS.
 """
@@ -46,23 +46,28 @@ class Celular:
         self.despertar = threading.Event()
 
     # ── Qué hay que pasar y qué contesta el celular ──
+    @staticmethod
+    def _archivos(pieza):
+        return [i["archivo"] for i in pieza.get("imagenes", [pieza])]
+
     def _piezas(self):
         hechas, cuentas = self.almacen.estados_tiktok(), self.almacen.cuentas()
         piezas = []
         for p in self.almacen.publicaciones():
             destino = p["redes"].get("tiktok")
             if destino and destino["programada"] and p["id"] not in hechas:
-                ruta = self.almacen.ruta_video(p["video"]["archivo"])
+                archivos = [{"archivo": m["archivo"], "bytes": self.almacen.ruta(m["archivo"]).stat().st_size}
+                            for m in modelo.medios(p, "tiktok")]
                 cuenta = cuentas.get(p["cuenta"], {})
                 piezas.append({"id": p["id"], "titulo": p["titulo"], "texto": destino["texto"] or p["texto"],
                                "cuenta": cuenta.get("nombre", ""), "color": cuenta.get("color", ""),
                                "usuario": cuenta.get("redes", {}).get("tiktok", {}).get("usuario", ""),
-                               "archivo": ruta.name, "bytes": ruta.stat().st_size,
+                               **archivos[0], **({"imagenes": archivos} if p.get("imagenes") else {}),
                                "cuando": int(modelo.a_fecha(destino["cuando"]).timestamp() * 1000)})
         return piezas
 
     def _atender(self, texto):
-        """El reporte del celular: qué videos tiene y cuáles publicó la persona. Uno viejo no cuenta."""
+        """El reporte del celular: qué archivos tiene y qué publicó la persona. Uno viejo no cuenta."""
         try:
             reporte = json.loads(texto)
             momento, tengo, publicados = int(reporte["momento"]), list(reporte["tengo"]), dict(reporte["publicados"])
@@ -83,18 +88,18 @@ class Celular:
 
     # ── Por AWS ──
     def pasada_nube(self):
-        """Devuelve cuántos videos subió. Solo sube los que el celular no tiene, y borra los que ya recibió."""
+        """Devuelve cuántos archivos subió. Solo sube los que el celular no tiene, y borra los que ya recibió."""
         if not self.nube:
             return 0
         self._atender(self.nube.leer_buzon())
         piezas, celular = self._piezas(), self.almacen.celular()
-        faltan = [p for p in piezas if p["archivo"] not in celular.get("tengo", [])]
-        lista = json.dumps([piezas, sorted(p["archivo"] for p in faltan)], ensure_ascii=False)
+        faltan = sorted({a for p in piezas for a in self._archivos(p)} - set(celular.get("tengo", [])))
+        lista = json.dumps([piezas, faltan], ensure_ascii=False)
         escrito = celular.get("escrito", {})
         if escrito.get("lista") == lista and time.time() - escrito.get("momento", 0) < RENOVAR:
             return 0
-        subidos = sum(self.nube.subir_al_buzon(self.almacen.ruta_video(p["archivo"])) for p in faltan)
-        self.nube.escribir_buzon(piezas, {p["archivo"] for p in faltan})
+        subidos = sum(self.nube.subir_al_buzon(self.almacen.ruta(a)) for a in faltan)
+        self.nube.escribir_buzon(piezas, set(faltan))
         with self.almacen.candado:
             self.almacen.guardar_celular({**self.almacen.celular(), "escrito": {"lista": lista, "momento": int(time.time())}})
         return subidos
@@ -119,7 +124,7 @@ class Celular:
         return False
 
     def pasada_cable(self):
-        """Devuelve cuántos videos pasó, o None si no hay celular."""
+        """Devuelve cuántos archivos pasó, o None si no hay celular."""
         if not self.buscar():
             return None
         codigo, texto = self._correr("shell", "cat", f"{CARPETA}/reporte.json")
@@ -129,17 +134,18 @@ class Celular:
         antes = self.por_cable
         if antes and antes[:2] == (self.serie, lista) and time.time() - antes[2] < RENOVAR:
             return 0
-        pasados = sum([self._pasar(self.almacen.ruta_video(p["archivo"])) for p in piezas])
+        archivos = {a for p in piezas for a in self._archivos(p)}
+        pasados = sum([self._pasar(self.almacen.ruta(a)) for a in sorted(archivos)])
         with self.almacen.candado:  # ya están todos allá: que no suban también a AWS
             celular = self.almacen.celular()
-            tengo = sorted({*celular.get("tengo", []), *(p["archivo"] for p in piezas)})
+            tengo = sorted({*celular.get("tengo", []), *archivos})
             if tengo != celular.get("tengo"):
                 self.almacen.guardar_celular({**celular, "tengo": tengo})
         with tempfile.TemporaryDirectory() as t:
             entrada = Path(t) / "entrada.json"
             entrada.write_text(json.dumps({"hecha": int(time.time() * 1000), **(self.nube.enlaces_buzon() if self.nube else {}), "piezas": piezas},
                                           ensure_ascii=False), encoding="utf-8")
-            self._subir(entrada)  # al final: así nunca nombra un video que no llegó
+            self._subir(entrada)  # al final: así nunca nombra un archivo que no llegó
         self.por_cable = (self.serie, lista, time.time())
         return pasados
 

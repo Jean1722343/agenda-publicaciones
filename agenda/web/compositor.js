@@ -1,6 +1,7 @@
 // La página para crear o editar una publicación, con la vista previa de cada red al lado.
 import { api, avatar, cuentaDe, deCampo, dia, enlace, estado, estados, ESTADOS, h, hora, mensaje, ocupado, paraCampo, POR_SALIR, primera, sePuedeAgendar } from './base.js';
 import { icono } from './iconos.js';
+import { subirImagen, verImagen } from './imagenes.js';
 import { cargar, salir } from './app.js';
 
 const largo = (t) => t.length; // JavaScript ya cuenta en UTF-16, igual que las redes
@@ -14,16 +15,22 @@ export function compositor(p, fecha) {
   const atendidas = Object.keys(p?.redes || {}).filter(atendida);
   let ident = p?.id; // aparte de `p`: al guardar una nueva por primera vez ya se conoce su id
   let video = p?.video;
+  let imagenes = p?.imagenes || []; // o video o imágenes; cada red puede llevar las suyas en `porRed`
+  let solapaImagenes = '';          // las que se editan: '' son las de todas las redes
+  let foto = 0;                     // la que enseña la vista previa
   let cuenta = cuentaDe(p?.cuenta || estado.cuenta || cuentas[0].id);
   let vista = 'instagram'; // la red de la vista previa
   let solapa = '';         // el texto que se edita: '' es el de todas las redes
-  const porRed = {};       // red → { activa, cuando, propia, texto }
+  const porRed = {};       // red → { activa, cuando, propia, texto, imagenes }
   cambios.hay = false;
 
   const cuando = p ? new Date(primera(p)) : fecha || new Date(Date.now() + 864e5);
   if (!p) cuando.setHours(19, 0, 0, 0);
   const editables = () => Object.keys(REDES).filter((r) => !atendida(r));
   const activas = () => editables().filter((r) => porRed[r].activa);
+  const conImagenes = () => imagenes.length > 0;
+  const cabe = (red) => !conImagenes() || REDES[red].imagenes > 0; // YouTube solo acepta videos
+  const imagenesDe = (red) => (porRed[red] ? porRed[red].imagenes : p?.redes[red]?.imagenes) || imagenes;
   const disponible = (red) => !nube || cuenta.redes[red] || (p?.redes[red] && p.cuenta === cuenta.id);
   const textoDe = (red) => ((porRed[red] ? porRed[red].texto : p?.redes[red]?.texto) || texto.value).trim();
   const tocar = () => { cambios.hay = true; };
@@ -58,10 +65,11 @@ export function compositor(p, fecha) {
     for (const red of editables()) {
       const previa = p?.cuenta === c.id && p.redes[red];
       porRed[red] = {
-        activa: previa ? true : !(p && p.cuenta === c.id) && !!disponible(red),
+        activa: previa ? true : !(p && p.cuenta === c.id) && !!disponible(red) && cabe(red),
         cuando: previa ? paraCampo(previa.cuando) : general.value,
         propia: !!previa && previa.cuando !== primera(p),
         texto: porRed[red]?.texto ?? (previa?.texto || ''),
+        imagenes: porRed[red]?.imagenes ?? previa?.imagenes ?? null,
       };
     }
     if (porDefecto) { ia.checked = c.ia; ninos.checked = c.ninos; }
@@ -80,7 +88,7 @@ export function compositor(p, fecha) {
     zonaRedes.replaceChildren(...editables().map((red) => {
       const f = porRed[red];
       const casilla = h('input', {
-        type: 'checkbox', checked: f.activa, disabled: !disponible(red), onchange: () => {
+        type: 'checkbox', checked: f.activa, disabled: !disponible(red) || !cabe(red), onchange: () => {
           tocar();
           f.activa = casilla.checked;
           if (f.activa) vista = red;
@@ -88,7 +96,7 @@ export function compositor(p, fecha) {
         },
       });
       return h('label', { class: 'red' }, icono(red), h('span', { class: 'crece' }, REDES[red].nombre,
-        h('small', { class: 'una-linea', title: cuenta.redes[red]?.usuario }, cuenta.redes[red]?.usuario || 'Sin conectar')), casilla);
+        h('small', { class: 'una-linea', title: cuenta.redes[red]?.usuario }, !cabe(red) ? 'Solo acepta videos' : cuenta.redes[red]?.usuario || 'Sin conectar')), casilla);
     }));
   }
 
@@ -110,7 +118,7 @@ export function compositor(p, fecha) {
       ['error', 'dudosa'].includes(e.estado) && h('button', { class: 'boton chico', type: 'button', onclick: accionRed(red, 'reintentar') }, 'Reintentar'));
   };
 
-  // ── Video ──
+  // ── Video o imágenes ──
   const zonaVideo = h('div', { class: 'zona-video' });
   const reproductor = h('video', { preload: 'metadata', playsinline: true, loop: true });
   const reproducir = h('button', { type: 'button', class: 'reproducir', onclick: () => (reproductor.paused ? reproductor.play() : reproductor.pause()) });
@@ -122,16 +130,17 @@ export function compositor(p, fecha) {
   ['play', 'pause'].forEach((e) => reproductor.addEventListener(e, pintarBoton));
   pintarBoton();
 
-  function pintarVideo() {
-    const elegir = h('input', { type: 'file', accept: 'video/mp4', 'aria-label': 'Elegir video', onchange: () => recibir(elegir.files[0]) });
-    if (video) {
+  function pintarMedio() {
+    const elegir = h('input', { type: 'file', multiple: true, accept: 'video/mp4,image/*', 'aria-label': 'Elegir un video o imágenes', onchange: () => recibir(elegir.files) });
+    if (conImagenes()) zonaVideo.replaceChildren(...pintarImagenes());
+    else if (video) {
       if (!reproductor.src.endsWith(video.archivo)) reproductor.src = `/videos/${video.archivo}#t=1`;
       zonaVideo.replaceChildren(h('div', { class: 'archivo' }, icono('video'),
         h('div', { class: 'crece' }, h('strong', {}, video.nombre), h('small', {}, video.bytes < 1048576 ? `${Math.ceil(video.bytes / 1024)} KB` : `${(video.bytes / 1048576).toFixed(1)} MB`)),
-        ...(atendidas.length ? [] : [h('label', { class: 'boton chico tapado' }, 'Cambiar video', elegir)])));
+        ...(atendidas.length ? [] : [h('label', { class: 'boton chico tapado' }, 'Cambiar', elegir)])));
     } else {
-      zonaVideo.replaceChildren(h('label', { class: 'soltar' }, icono('video'), h('strong', {}, 'Suelta tu video aquí o elígelo'),
-        h('small', {}, 'MP4 vertical, hasta 1 GB'), elegir));
+      zonaVideo.replaceChildren(h('label', { class: 'soltar' }, icono('video'), h('strong', {}, 'Suelta aquí tu video o tus imágenes'),
+        h('small', {}, 'Un MP4 vertical de hasta 1 GB, una imagen, o varias para un carrusel'), elegir));
     }
     pintarPrevia();
   }
@@ -140,12 +149,68 @@ export function compositor(p, fecha) {
   zonaVideo.addEventListener('drop', (e) => {
     e.preventDefault();
     zonaVideo.classList.remove('encima');
-    if (!atendidas.length) recibir(e.dataTransfer.files[0]);
+    if (!atendidas.length) recibir(e.dataTransfer.files);
   });
 
-  function recibir(archivo) {
-    if (!archivo) return;
+  /** Las imágenes de una red o de todas, en el orden en que salen. */
+  function pintarImagenes() {
+    const conSolapa = [...activas(), ...atendidas].filter((r) => cabe(r));
+    if (solapaImagenes && !conSolapa.includes(solapaImagenes)) solapaImagenes = '';
+    const red = solapaImagenes;
+    const propias = red ? (porRed[red] ? porRed[red].imagenes : p.redes[red].imagenes) : null;
+    const lista = red ? propias || [] : imagenes;
+    const fijas = red ? atendida(red) : atendidas.length > 0; // lo que ya salió no se cambia
+    const poner = (nuevas) => {
+      tocar();
+      if (red) porRed[red].imagenes = nuevas.length ? nuevas : null; else imagenes = nuevas;
+      if (!conImagenes()) for (const f of Object.values(porRed)) f.imagenes = null;
+      foto = 0;
+      pintarMedio(); pintarRedes(); pintarTexto(); pintarHoras();
+    };
+    const mover = (i, a) => { const n = [...lista]; n.splice(a, 0, ...n.splice(i, 1)); poner(n); };
+    const solapa = (id, ...dentro) => h('button', { type: 'button', 'aria-pressed': String(red === id), onclick: () => { solapaImagenes = id; if (id) vista = id; foto = 0; pintarMedio(); } }, dentro);
+    const elegir = h('input', { type: 'file', multiple: true, accept: 'image/*', 'aria-label': 'Agregar imágenes', onchange: () => recibir(elegir.files) });
+    const boton = (nombre, dibujo, hacer, apagado) => h('button', { type: 'button', 'aria-label': nombre, title: nombre, disabled: apagado, onclick: hacer }, icono(dibujo));
+    const tope = red ? REDES[red].imagenes : Math.min(...activas().filter((r) => cabe(r) && !porRed[r].imagenes).map((r) => REDES[r].imagenes));
+    return [
+      conSolapa.length > 1 && h('div', { class: 'pestanas chicas', role: 'group', 'aria-label': 'Imágenes para' }, solapa('', 'Todas las redes'),
+        conSolapa.map((r) => solapa(r, icono(r), h('span', { class: 'nombre-red' }, REDES[r].nombre), (porRed[r] || p.redes[r]).imagenes && h('span', { class: 'cuantas' }, 'propias')))),
+      red && !propias && h('p', { class: 'suave' }, `${REDES[red].nombre} usa las de todas las redes.${fijas ? '' : ' Agrega aquí si quieres otras solo para ella.'}`),
+      h('ol', { class: 'imagenes' }, lista.map((i, n) => h('li', {}, h('img', { src: verImagen(i), alt: `Imagen ${n + 1}: ${i.nombre}`, onclick: () => { if (red) vista = red; foto = n; pintarPrevia(); } }),
+        h('span', { class: 'cuantas' }, String(n + 1)),
+        !fijas && h('div', { class: 'orden' }, boton('Mover antes', 'izquierda', () => mover(n, n - 1), n === 0), boton('Mover después', 'derecha', () => mover(n, n + 1), n === lista.length - 1),
+          boton('Quitar', 'quitar', () => poner(lista.filter((x) => x !== i)))))),
+      !fijas && h('li', { class: 'soltar' }, icono('mas'), h('small', {}, 'Agregar'), elegir)),
+      lista.length > tope && h('p', { class: 'error-form' }, `Son ${lista.length} y el tope es de ${tope}.`),
+    ].filter(Boolean);
+  }
+
+  async function recibirImagenes(archivos) {
+    const red = solapaImagenes;
+    const nuevas = [];
+    const barra = h('progress', { max: archivos.length, value: 0, 'aria-label': 'Avance' });
+    zonaVideo.replaceChildren(h('div', { class: 'archivo' }, icono('imagen'), h('div', { class: 'crece' }, h('strong', {}, archivos.length === 1 ? 'Guardando la imagen' : `Guardando ${archivos.length} imágenes`), barra)));
+    try {
+      for (const a of archivos) { nuevas.push(await subirImagen(a)); barra.value = nuevas.length; }
+    } catch (x) { error.textContent = x.message; }
+    if (nuevas.length) {
+      tocar();
+      if (red) porRed[red].imagenes = [...(porRed[red].imagenes || []), ...nuevas];
+      else imagenes = [...imagenes, ...nuevas];
+      video = null;
+      reproductor.pause();
+      for (const r of editables()) if (!cabe(r)) porRed[r].activa = false;
+    }
+    pintarMedio(); pintarRedes(); pintarTexto(); pintarHoras();
+  }
+
+  function recibir(lista) {
+    const archivos = [...lista];
+    if (!archivos.length) return;
     error.textContent = '';
+    if (archivos.every((a) => a.type.startsWith('image/'))) return recibirImagenes(archivos);
+    if (archivos.length > 1 || conImagenes()) { error.textContent = 'Elige un solo video, o solo imágenes'; return; }
+    const [archivo] = archivos;
     const barra = h('progress', { max: 1, value: 0, 'aria-label': 'Avance' });
     zonaVideo.replaceChildren(h('div', { class: 'archivo' }, icono('video'), h('div', { class: 'crece' }, h('strong', {}, `Guardando ${archivo.name}`), barra)));
     const x = new XMLHttpRequest(); // fetch no informa del avance de una subida
@@ -155,7 +220,7 @@ export function compositor(p, fecha) {
       try { r = JSON.parse(x.responseText); } catch { /* se cortó la conexión */ }
       if (x.status === 200) { video = { ...r, nombre: archivo.name }; tocar(); }
       else error.textContent = r.error || 'No se pudo guardar el video';
-      pintarVideo();
+      pintarMedio();
     };
     x.open('POST', '/api/videos');
     x.setRequestHeader('X-Agenda', '1');
@@ -219,23 +284,36 @@ export function compositor(p, fecha) {
     const pie = h('p', {}, vista === 'youtube' ? titulo.value || 'Tu título' : textoDe(vista) || 'Tu texto aparece aquí');
     encima.replaceChildren(h('div', { class: 'lateral' }, vista === 'tiktok' && avatar(cuenta, 'chico'), icono('corazon'), icono('comentario'), icono('enviar')),
       h('div', { class: 'abajo' }, nombre, pie));
-    if (video && !pantalla.contains(reproductor)) pantalla.replaceChildren(reproductor, encima, reproducir);
-    else if (!video) pantalla.replaceChildren(h('div', { class: 'sin-video' }, icono('video'), 'Aquí verás tu video'), encima);
+    if (conImagenes()) pantalla.replaceChildren(...pintarFoto(), encima);
+    else if (video && !pantalla.contains(reproductor)) pantalla.replaceChildren(reproductor, encima, reproducir);
+    else if (!video) pantalla.replaceChildren(h('div', { class: 'sin-video' }, icono('video'), 'Aquí verás cómo queda'), encima);
   }
 
-  const pintarTodo = () => { pintarCuentas(); pintarRedes(); pintarTexto(); pintarHoras(); pintarPrevia(); };
+  /** La imagen que toca, con sus flechas: así se desliza el carrusel en la red. */
+  function pintarFoto() {
+    const lista = imagenesDe(vista);
+    foto = Math.min(foto, lista.length - 1);
+    const ir = (n) => () => { foto = n; pintarPrevia(); };
+    const flecha = (nombre, dibujo, n) => h('button', { type: 'button', class: `flecha ${dibujo}`, 'aria-label': nombre, onclick: ir(n) }, icono(dibujo));
+    return [h('img', { class: 'foto', src: verImagen(lista[foto]), alt: `Imagen ${foto + 1} de ${lista.length}` }),
+      lista.length > 1 && h('span', { class: 'cual' }, `${foto + 1}/${lista.length}`),
+      foto > 0 && flecha('Imagen anterior', 'izquierda', foto - 1),
+      foto < lista.length - 1 && flecha('Imagen siguiente', 'derecha', foto + 1)].filter(Boolean);
+  }
+
+  const pintarTodo = () => { pintarCuentas(); pintarRedes(); pintarTexto(); pintarHoras(); pintarMedio(); };
 
   // ── Guardar y agendar ──
   async function guardar() {
-    if (!video) throw new Error('Falta el video');
-    const d = { cuenta: cuenta.id, titulo: titulo.value, texto: texto.value, video, ia: ia.checked, ninos: ninos.checked, redes: {} };
+    if (!video && !conImagenes()) throw new Error('Falta el video o la imagen');
+    const d = { cuenta: cuenta.id, titulo: titulo.value, texto: texto.value, video: conImagenes() ? null : video, imagenes: conImagenes() ? imagenes : null, ia: ia.checked, ninos: ninos.checked, redes: {} };
     for (const red of activas()) {
       const f = porRed[red];
       if (!f.cuando) throw new Error(`Falta la hora de ${REDES[red].nombre}`);
-      d.redes[red] = { cuando: deCampo(f.cuando), texto: f.texto };
+      d.redes[red] = { cuando: deCampo(f.cuando), texto: f.texto, imagenes: f.imagenes };
     }
     if (!Object.keys(d.redes).length) { // solo quedan redes ya atendidas: van tal cual
-      for (const red of atendidas) d.redes[red] = { cuando: p.redes[red].cuando, texto: p.redes[red].texto };
+      for (const red of atendidas) d.redes[red] = { cuando: p.redes[red].cuando, texto: p.redes[red].texto, imagenes: p.redes[red].imagenes };
     }
     ident = (await api(ident ? 'PUT' : 'POST', ident ? `/api/publicaciones/${ident}` : '/api/publicaciones', d)).id;
     cambios.hay = false;
@@ -260,7 +338,7 @@ export function compositor(p, fecha) {
       await cargar(false).catch(() => {}); // pudo guardarse a medias: el resto del panel tiene que saberlo
     }
   };
-  const agendar = accion('Subiendo el video…', async () => {
+  const agendar = accion('Subiendo…', async () => {
     const conTikTok = porRed.tiktok?.activa;
     await guardar();
     await api('POST', `/api/publicaciones/${ident}/agendar`);
@@ -273,7 +351,7 @@ export function compositor(p, fecha) {
     h('div', { class: 'formulario' },
       atendidas.length > 0 && seccion('Cómo va', atendidas.map(filaAtendida)),
       seccion('Publicar en', zonaCuentas, editables().length > 0 && zonaRedes),
-      seccion('Video', zonaVideo),
+      seccion('Video o imágenes', zonaVideo),
       seccion('Detalles', h('label', { class: 'campo' }, 'Título', titulo, h('small', {}, 'Es el título en YouTube. En las demás redes solo te sirve para encontrarla.')),
         h('div', { class: 'campo' }, 'Texto', solapas, zonaTexto, contador)),
       editables().length > 0 && seccion('Cuándo', h('label', { class: 'campo' }, 'Día y hora', general),
@@ -295,6 +373,5 @@ export function compositor(p, fecha) {
       sePuedeAgendar() && h('button', { class: 'boton fuerte', type: 'button', onclick: agendar }, 'Agendar')));
 
   elegirCuenta(cuenta, !p);
-  pintarVideo();
   return form;
 }

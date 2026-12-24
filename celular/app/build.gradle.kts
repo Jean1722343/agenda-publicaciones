@@ -10,8 +10,8 @@ android {
         applicationId = "app.agenda.celular"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 8
+        versionName = "1.7"
     }
     buildTypes {
         release {

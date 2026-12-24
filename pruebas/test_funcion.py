@@ -41,8 +41,8 @@ class S3:
     def delete_object(self, Bucket, Key):
         self.objetos.pop(Key, None)
 
-    def generate_presigned_url(self, *_, **__):
-        return "https://firmada"
+    def generate_presigned_url(self, _, Params, ExpiresIn):
+        return f"https://firmada/{Params['Key']}"
 
 
 class Contexto:
@@ -54,7 +54,7 @@ class Funcion(unittest.TestCase):
     def setUp(self):
         self.s3 = S3()
         self.poner("publicaciones/p1.json", {
-            "id": "p1", "cuenta": "demo", "titulo": "T", "texto": "general", "ia": True, "ninos": False,
+            "id": "p1", "cuenta": "demo", "titulo": "T", "texto": "general", "video": {"archivo": "v.mp4"}, "ia": True, "ninos": False,
             "redes": {"instagram": {"cuando": CUANDO, "texto": "propio"}, "facebook": {"cuando": CUANDO, "texto": None}}})
         self.s3.objetos["videos/p1.mp4"] = b"video"
         self.sns = mock.Mock()
@@ -80,6 +80,7 @@ class Funcion(unittest.TestCase):
                 raise error
             trabajo.antes_de_publicar()
             self.publicadas.append((nombre, trabajo.texto))
+            self.imagenes = trabajo.imagenes
             return {"id": "1", "enlace": "https://x"}
         return publica
 
@@ -99,6 +100,23 @@ class Funcion(unittest.TestCase):
         self.correr(red="facebook")
         self.assertEqual(self.publicadas[1], ("facebook", "general"))
         self.assertNotIn("videos/p1.mp4", self.s3.objetos)
+
+    def test_un_carrusel_usa_las_imagenes_de_su_red_y_las_borra_al_final(self):
+        self.poner("publicaciones/p1.json", {
+            "id": "p1", "cuenta": "demo", "titulo": "T", "texto": "t", "ia": False, "ninos": False, "video": None,
+            "imagenes": [{"archivo": "a.jpg"}, {"archivo": "b.jpg"}],
+            "redes": {"instagram": {"cuando": CUANDO, "imagenes": None}, "facebook": {"cuando": CUANDO, "imagenes": [{"archivo": "c.jpg"}]}}})
+        for n in "abc":
+            self.s3.objetos[f"videos/p1/{n}.jpg"] = b"x"
+        self.assertEqual(self.correr(), "publicada")
+        self.assertEqual(self.imagenes, ["https://firmada/videos/p1/a.jpg", "https://firmada/videos/p1/b.jpg"])
+        self.assertIn("videos/p1/c.jpg", self.s3.objetos)
+        self.correr(red="facebook")
+        self.assertEqual(self.imagenes, ["https://firmada/videos/p1/c.jpg"])
+        self.assertFalse([k for k in self.s3.objetos if k.startswith("videos/p1/")])
+
+    def test_dice_que_sabe_de_imagenes(self):
+        self.assertEqual(publicar.handler({"comprobar": "_", "redes": ["_imagenes"]}, Contexto()), {"_imagenes": "bien"})
 
     def test_un_aviso_repetido_no_publica_dos_veces(self):
         self.correr()
@@ -188,6 +206,40 @@ class Redes(unittest.TestCase):
         self.respuestas = [self.PAGINA, {"id": "c"}, {"status_code": "FINISHED"}, self.http(400)]
         with self.assertRaises(redes.Fallo):
             redes.instagram(self.trabajo, self.META)
+
+    def test_instagram_una_imagen(self):
+        self.trabajo.imagenes = ["https://a"]
+        self.respuestas = [self.PAGINA, {"id": "c"}, {"status_code": "FINISHED"}, {"id": "m"}, {"permalink": "https://i"}]
+        self.assertEqual(redes.instagram(self.trabajo, self.META)["id"], "m")
+        datos = self.llamadas[1][1]
+        self.assertEqual((datos["image_url"], datos["caption"], datos["is_ai_generated"], "media_type" in datos), ("https://a", "texto", "true", False))
+
+    def test_instagram_carrusel(self):
+        self.trabajo.imagenes = ["https://a", "https://b"]
+        lista = {"status_code": "FINISHED"}
+        self.respuestas = [self.PAGINA, {"id": "1"}, lista, {"id": "2"}, lista, {"id": "c"}, lista, {"id": "m"}, {"permalink": "https://i"}]
+        redes.instagram(self.trabajo, self.META)
+        self.assertNotIn("caption", self.llamadas[1][1])
+        self.assertNotIn("is_ai_generated", self.llamadas[1][1])  # Instagram lo rechaza en cada imagen
+        padre = self.llamadas[5][1]
+        self.assertEqual((padre["media_type"], padre["children"], padre["caption"], padre["is_ai_generated"]), ("CAROUSEL", "1,2", "texto", "true"))
+        self.assertEqual(self.avisos, [7])
+
+    def test_una_imagen_rechazada_no_publica(self):
+        self.trabajo.imagenes = ["https://a", "https://b"]
+        self.respuestas = [self.PAGINA, {"id": "1"}, {"status_code": "ERROR", "status": "medida"}]
+        with self.assertRaisesRegex(redes.Rechazado, "la imagen: medida"):
+            redes.instagram(self.trabajo, self.META)
+        self.assertEqual(self.avisos, [])
+
+    def test_facebook_fotos(self):
+        self.trabajo.imagenes = ["https://a", "https://b"]
+        self.respuestas = [self.PAGINA, {"id": "1"}, {"id": "2"}, {"id": "9_5"}, {"permalink_url": "https://f"}]
+        self.assertEqual(redes.facebook(self.trabajo, self.META), {"id": "9_5", "enlace": "https://f"})
+        self.assertEqual([self.llamadas[n][1]["published"] for n in (1, 2)], ["false", "false"])
+        self.assertTrue(self.llamadas[3][0].endswith("/9/feed"))
+        self.assertEqual(self.llamadas[3][1]["attached_media[1]"], '{"media_fbid": "2"}')
+        self.assertEqual(self.avisos, [3])
 
     def test_facebook(self):
         self.respuestas = [self.PAGINA, {"video_id": "v", "upload_url": "https://sube"}, {}, {"success": True}]

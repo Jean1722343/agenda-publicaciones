@@ -2,6 +2,7 @@
 import http.client
 import io
 import json
+import secrets
 import tempfile
 import threading
 import time
@@ -10,10 +11,16 @@ from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
-from agenda import celular, conexiones, modelo, servidor
+from agenda import celular, conexiones, modelo, nube, servidor
 from agenda.agenda import Agenda
 from agenda.almacen import Almacen
 from agenda.modelo import Invalido
+
+def jpg(ancho=1080, alto=1350):
+    """Un JPEG con lo justo para medirlo."""
+    medida = alto.to_bytes(2, "big") + ancho.to_bytes(2, "big")
+    return b"\xff\xd8\xff\xe0\0\x04JF\xff\xc0\0\x0b\x08" + medida + b"\x01\x01\x11\0\xff\xda" + secrets.token_bytes(20)
+
 
 MP4 = b"\0\0\0\x18ftypmp42" + b"\0" * 50
 
@@ -26,8 +33,10 @@ class NubeFalsa:
     def __init__(self):
         self.avisos, self.estado, self.credenciales, self.videos = {}, {}, {}, set()
         self.buzon, self.lista, self.reporte = set(), None, None
+        self.al_dia = True
 
-    def subir_video(self, ident, ruta): self.videos.add(ident)
+    def acepta_imagenes(self): return self.al_dia
+    def subir_medios(self, p, ruta_de): self.videos.add(p["id"])
     def guardar_publicacion(self, p): self.ultima = json.loads(json.dumps(p))
     def programar(self, p, red): self.avisos[f"{p['id']}-{red}"] = p["redes"][red]["cuando"]
     def cancelar(self, ident, red): self.avisos.pop(f"{ident}-{red}", None)
@@ -64,6 +73,106 @@ class Base(unittest.TestCase):
     def datos(self, **cambios):
         return {"cuenta": "mi-marca", "titulo": "Hola", "texto": "Texto", "video": self.video,
                 "redes": {"instagram": {"cuando": en(60)}, "youtube": {"cuando": en(120)}}, **cambios}
+
+
+    def imagen(self, ancho=1080, alto=1350):
+        datos = jpg(ancho, alto)
+        return {**self.agenda.almacen.recibir_imagen(io.BytesIO(datos), len(datos)), "nombre": "a.jpg"}
+
+    def carrusel(self, cuantas=3, **cambios):
+        return self.datos(**{"video": None, "imagenes": [self.imagen() for _ in range(cuantas)],
+                             "redes": {"instagram": {"cuando": en(60)}, "tiktok": {"cuando": en(90)}}, **cambios})
+
+
+class Imagenes(Base):
+    def test_se_agenda_un_carrusel_en_su_orden(self):
+        d = self.carrusel()
+        p = self.agenda.guardar(d)
+        self.agenda.agendar(p["id"])
+        self.assertEqual([i["archivo"] for i in self.nube.ultima["imagenes"]], [i["archivo"] for i in d["imagenes"]])
+        self.assertEqual((p["video"], list(self.nube.avisos)), (None, [f"{p['id']}-instagram"]))
+
+    def test_con_la_funcion_vieja_no_se_agenda(self):
+        self.nube.al_dia = False
+        p = self.agenda.guardar(self.carrusel())
+        with self.assertRaisesRegex(Invalido, "Actualízalo"):
+            self.agenda.agendar(p["id"])
+        self.assertEqual(self.nube.avisos, {})
+
+    def test_cada_red_puede_llevar_las_suyas(self):
+        suyas = [self.imagen(1080, 1920)]
+        p = self.agenda.guardar(self.carrusel(redes={"instagram": {"cuando": en(60)}, "tiktok": {"cuando": en(90), "imagenes": suyas}}))
+        self.assertEqual([len(modelo.medios(p, r)) for r in ("instagram", "tiktok")], [3, 1])
+        self.assertEqual(len(modelo.archivos(p)), 4)
+        self.agenda.borrar(p["id"])
+        self.assertEqual(list(self.agenda.almacen.imagenes.iterdir()), [])
+
+    def test_lo_que_ninguna_red_aceptaria(self):
+        for cambios, motivo in (
+                ({"video": self.video}, "no las dos"),
+                ({"redes": {"youtube": {"cuando": en(60)}}}, "solo acepta videos"),
+                ({"imagenes": []}, "Falta el video o la imagen"),
+                ({"imagenes": [self.imagen(1080, 1920)]}, "Instagram no acepta la imagen 1"),
+                ({"imagenes": [self.imagen() for _ in range(11)]}, "hasta 10"),
+                ({"imagenes": [{"archivo": "i-no.jpg"}]}, "Falta una"),
+                ({"imagenes": [{"archivo": "../cuentas.json"}]}, "Falta una")):
+            with self.subTest(motivo), self.assertRaisesRegex(Invalido, motivo):
+                self.agenda.guardar(self.carrusel(**cambios))
+
+    def test_solo_acepta_jpg(self):
+        for malo in (b"\x89PNG" * 9, b"\xff\xd8\xff", b"\xff\xd8" + b"\0" * 30):
+            with self.assertRaises(Invalido):
+                self.agenda.almacen.recibir_imagen(io.BytesIO(malo), len(malo))
+        self.assertEqual(list(self.agenda.almacen.imagenes.iterdir()), [])
+
+    def test_al_cambiar_las_imagenes_se_borran_las_viejas(self):
+        p = self.agenda.guardar(self.carrusel())
+        nuevas = self.carrusel(2)
+        self.agenda.guardar(nuevas, p["id"])
+        self.assertEqual({r.name for r in self.agenda.almacen.imagenes.iterdir()}, {i["archivo"] for i in nuevas["imagenes"]})
+
+    def test_una_publicacion_guardada_antes_de_que_hubiera_imagenes(self):
+        p = self.agenda.guardar(self.datos(redes={"tiktok": {"cuando": en(60)}}))
+        del p["imagenes"]
+        self.agenda.almacen.guardar_publicacion(p)
+        self.agenda.agendar(p["id"])
+        self.assertEqual(celular.Celular(self.agenda.almacen, self.nube, "adb").pasada_nube(), 1)
+        self.agenda.guardar(self.datos(redes={"tiktok": {"cuando": en(70)}}), p["id"])
+        self.assertTrue(self.agenda.almacen.ruta(self.video["archivo"]).exists())
+
+
+class EnS3(Base):
+    """Las claves que se escriben en la cubeta, que son las que busca la función."""
+
+    def setUp(self):
+        super().setUp()
+        self.objetos = {}
+        s3 = mock.Mock()
+        s3.upload_file.side_effect = lambda ruta, _, clave, ExtraArgs: self.objetos.update({clave: Path(ruta).stat().st_size})
+        s3.list_objects_v2.side_effect = lambda Bucket, Prefix: {"Contents": [{"Key": k, "Size": n} for k, n in self.objetos.items() if k.startswith(Prefix)]}
+        s3.delete_object.side_effect = lambda Bucket, Key: self.objetos.pop(Key, None)
+        self.s3 = s3
+        with mock.patch.multiple(nube.Nube, _firma_v4=mock.Mock(), _paciencia=mock.Mock()):
+            self.real = nube.Nube({"cubeta": "c"}, mock.Mock(client=lambda *_, **__: s3))
+
+    def test_sube_las_de_cada_red_y_quita_las_cambiadas(self):
+        d = self.carrusel(2, redes={"instagram": {"cuando": en(60)}, "tiktok": {"cuando": en(90), "imagenes": [self.imagen()]}})
+        p = self.agenda.guardar(d)
+        self.objetos[f"videos/{p['id']}/i-vieja.jpg"] = 1
+        self.real.subir_medios(p, self.agenda.almacen.ruta)
+        self.assertEqual(set(self.objetos), {f"videos/{p['id']}/{i['archivo']}" for i in d["imagenes"]})
+        self.real.subir_medios(p, self.agenda.almacen.ruta)
+        self.assertEqual(self.s3.upload_file.call_count, 2)
+        self.real.borrar_publicacion(p)
+        self.assertEqual(self.objetos, {})
+
+    def test_el_buzon_lleva_un_enlace_por_imagen_que_falta(self):
+        self.s3.generate_presigned_url.return_value = "https://firmada"
+        self.objetos.update({"celular/i-b.jpg": 1, "celular/i-ya.jpg": 1, "celular/reporte.json": 1})
+        self.real.escribir_buzon([{"archivo": "i-a.jpg", "bytes": 1, "imagenes": [{"archivo": "i-a.jpg", "bytes": 1}, {"archivo": "i-b.jpg", "bytes": 1}]}], {"i-b.jpg"})
+        pieza, = json.loads(self.s3.put_object.call_args.kwargs["Body"])["piezas"]
+        self.assertEqual([i.get("url") for i in pieza["imagenes"]], [None, "https://firmada"])
+        self.assertEqual(set(self.objetos), {"celular/i-b.jpg", "celular/reporte.json"})
 
 
 class Publicaciones(Base):
@@ -106,7 +215,7 @@ class Publicaciones(Base):
         self.agenda.guardar(self.datos(titulo="Otro"), p["id"])
         self.agenda.agendar(p["id"])
         self.assertEqual(list(self.nube.avisos), [f"{p['id']}-youtube"])
-        with self.assertRaisesRegex(Invalido, "ni de video"):
+        with self.assertRaisesRegex(Invalido, "de video"):
             otro = self.agenda.almacen.recibir_video(io.BytesIO(MP4), len(MP4))
             self.agenda.guardar(self.datos(video=otro), p["id"])
 
@@ -132,7 +241,7 @@ class Publicaciones(Base):
         self.agenda.agendar(p["id"])
         self.agenda.borrar(p["id"])
         self.assertEqual((self.nube.avisos, self.nube.videos), ({}, set()))
-        self.assertFalse(self.agenda.almacen.ruta_video(self.video["archivo"]).exists())
+        self.assertFalse(self.agenda.almacen.ruta(self.video["archivo"]).exists())
 
     def test_limites_de_texto(self):
         with self.assertRaisesRegex(Invalido, "Instagram"):
@@ -247,6 +356,18 @@ class TikTok(Base):
         self.assertEqual(self.por_cable(), 0)
         self.assertEqual((self.celular.pasada_nube(), self.nube.buzon), (0, set()))
 
+    def test_un_carrusel_llega_cuando_estan_todas_sus_imagenes(self):
+        d = self.carrusel(redes={"tiktok": {"cuando": en(60)}})
+        self.agenda.agendar(self.agenda.guardar(d)["id"])
+        nombres = [i["archivo"] for i in d["imagenes"]]
+        self.assertEqual(self.celular.pasada_nube(), 3)
+        self.assertEqual([i["archivo"] for i in self.nube.lista[0]["imagenes"]], nombres)
+        self.nube.reporte = json.dumps({"momento": 5, "tengo": nombres[:2], "publicados": {}}).encode()
+        self.celular.pasada_nube()
+        self.assertEqual((self.nube.buzon, self.estado()), ({nombres[2]}, "por_enviar"))
+        self.assertEqual(self.por_cable(), 3)
+        self.assertEqual((self.estado(), set(nombres) <= set(self.archivos)), ("en_la_app", True))
+
     def test_lo_cancelado_se_quita_del_celular(self):
         ident = self.agendada()
         self.celular.pasada_nube()
@@ -328,6 +449,13 @@ class Servidor(Base):
         self.assertEqual(codigo, 200)
         codigo, tramo = self.pedir("GET", f"/videos/{json.loads(cuerpo)['archivo']}", Range="bytes=4-7")
         self.assertEqual((codigo, tramo), (206, b"ftyp"))
+
+    def test_sube_y_sirve_una_imagen(self):
+        foto = jpg()
+        codigo, cuerpo = self.pedir("POST", "/api/imagenes", foto, X_Agenda="1")
+        self.assertEqual((codigo, json.loads(cuerpo)["ancho"]), (200, 1080))
+        self.assertEqual(self.pedir("GET", f"/imagenes/{json.loads(cuerpo)['archivo']}"), (200, foto))
+        self.assertEqual(self.pedir("POST", "/api/imagenes", b"no", X_Agenda="1")[0], 400)
 
     def test_los_errores_se_explican(self):
         codigo, cuerpo = self.pedir("POST", "/api/publicaciones", "{}", X_Agenda="1")

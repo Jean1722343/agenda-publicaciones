@@ -12,7 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 
 /**
- * Deja TikTok en la cuenta del video, avanza hasta la última pantalla y pega la descripción. Es opcional: la
+ * Deja TikTok en la cuenta de la publicación, avanza hasta la última pantalla y pega la descripción. Es opcional: la
  * persona lo activa en Accesibilidad. Solo ve TikTok, solo trabaja después de tocar «Publicar» y **nunca
  * publica**: al dejar la descripción puesta se apaga y el último botón lo toca la persona.
  */
@@ -117,9 +117,14 @@ class Ayudante : AccessibilityService() {
         if (SystemClock.elapsedRealtime() > hasta) { pendiente = null; return }
         val raiz = rootInActiveWindow ?: return
         if (raiz.packageName !in serviceInfo.packageNames) return  // se fue a otra app
-        val campo = buscar(raiz) { it.isEditable && it.isVisibleToUser }
+        val campos = mutableListOf<AccessibilityNodeInfo>()
+        buscar(raiz) { if (it.isEditable && it.isVisibleToUser) campos += it; false }
+        val campo = campos.maxByOrNull(::lugar)  // con fotos hay un título encima: la descripción es la de abajo
         val publicar = buscar(raiz) { it.isVisibleToUser && rotulo(it) in PUBLICAR }
         if (campo != null && publicar != null) {
+            if (listoDesde == 0L) listoDesde = SystemClock.elapsedRealtime()
+            // Con fotos se espera a que estén los dos campos, para no escribir la descripción en el título.
+            if (fotos && campos.size < 2 && SystemClock.elapsedRealtime() - listoDesde < 4000) return
             pendiente = null
             if (campo.text.isNullOrBlank() || campo.isShowingHintText) {
                 campo.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -130,9 +135,9 @@ class Ayudante : AccessibilityService() {
             return
         }
         if (campo != null || SystemClock.elapsedRealtime() - ultimoToque < 1500) return
-        // Al recibir el video, TikTok pregunta primero si va como video o como mensaje.
+        // Al recibir el video, TikTok pregunta primero si va como video (o foto) o como mensaje.
         val pregunta = buscar(raiz) { it.isVisibleToUser && rotulo(it) in MENSAJE } != null
-        val seguir = buscar(raiz) { it.isVisibleToUser && it.isEnabled && (rotulo(it) in SEGUIR || pregunta && rotulo(it) == "video") } ?: return
+        val seguir = buscar(raiz) { it.isVisibleToUser && it.isEnabled && (rotulo(it) in SEGUIR || pregunta && rotulo(it) in COMO) } ?: return
         if (rotulo(seguir) in SEGUIR) {  // en el editor: que TikTok alcance a cargar el sonido
             if (editorDesde == 0L) editorDesde = SystemClock.elapsedRealtime()
             if (SystemClock.elapsedRealtime() - editorDesde < 4000) return
@@ -179,14 +184,19 @@ class Ayudante : AccessibilityService() {
 
         private val SEGUIR = setOf("next", "siguiente")
         private val MENSAJE = setOf("message", "mensaje")
+        private val COMO = setOf("video", "photo", "photos", "foto", "fotos")
         private val PUBLICAR = setOf("post", "publicar")
         private var pendiente: String? = null
         private var hasta = 0L
         private var editorDesde = 0L
+        private var listoDesde = 0L
+        private var fotos = false
 
-        fun encargar(texto: String) {
+        fun encargar(texto: String, sonFotos: Boolean) {
             pendiente = texto
+            fotos = sonFotos
             editorDesde = 0L
+            listoDesde = 0L
             hasta = SystemClock.elapsedRealtime() + 120_000
         }
     }

@@ -1,6 +1,7 @@
 // Lo que comparten todas las vistas: el estado, las llamadas al servidor y las piezas pequeñas.
 // Todo el texto entra como texto (ver `h`), así que un título nunca puede inyectar HTML.
 import { icono } from './iconos.js';
+import { verImagen } from './imagenes.js';
 
 export const $ = (s) => document.querySelector(s);
 
@@ -187,8 +188,14 @@ const alVerse = new IntersectionObserver((entradas) => entradas.filter((e) => e.
   if (imagen) target.replaceChildren(h('img', { src: imagen, alt: '' }));
 }));
 
-export function miniatura(archivo, clase = '') {
-  const e = h('span', { class: `miniatura ${clase}`, 'data-video': archivo }, icono('video'));
+/** Lo que se ve de una publicación: un fotograma del video o la primera imagen, con cuántas son. */
+export function miniatura(p, clase = '') {
+  if (!p.video) {
+    const n = p.imagenes.length;
+    return h('span', { class: `miniatura ${clase}` }, h('img', { src: verImagen(p.imagenes[0]), alt: '', loading: 'lazy' }),
+      n > 1 && h('span', { class: 'cuantas-son', title: `Carrusel de ${n} imágenes` }, icono('capas'), String(n)));
+  }
+  const e = h('span', { class: `miniatura ${clase}`, 'data-video': p.video.archivo }, icono('video'));
   alVerse.observe(e);
   return e;
 }

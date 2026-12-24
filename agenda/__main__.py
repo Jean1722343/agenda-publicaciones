@@ -2,7 +2,7 @@
 
     python -m agenda                                abre el panel
     python -m agenda conectar-aws agenda-aws.json   conecta el panel con tu AWS
-    python -m agenda celular                        pasa los videos de TikTok a la app del celular
+    python -m agenda celular                        pasa lo de TikTok a la app del celular
     python -m agenda importar CARPETA --cuenta ID   mete varios videos de golpe, uno por día
 """
 import argparse
@@ -81,7 +81,7 @@ def importar(args):
 
 
 def main():
-    p = argparse.ArgumentParser(prog="agenda", description="Agenda videos en varias cuentas y redes.")
+    p = argparse.ArgumentParser(prog="agenda", description="Agenda videos e imágenes en varias cuentas y redes.")
     p.add_argument("--puerto", type=int, default=4340)
     p.add_argument("--sin-navegador", action="store_true")
     p.set_defaults(accion=abrir_panel)
@@ -89,7 +89,7 @@ def main():
     c = sub.add_parser("conectar-aws", help="conecta el panel con tu AWS")
     c.add_argument("archivo")
     c.set_defaults(accion=conectar)
-    c = sub.add_parser("celular", help="pasa los videos de TikTok a la app del celular")
+    c = sub.add_parser("celular", help="pasa lo de TikTok a la app del celular")
     c.set_defaults(accion=pasar_al_celular)
     i = sub.add_parser("importar", help="crea un borrador por cada video de una carpeta")
     i.add_argument("carpeta")

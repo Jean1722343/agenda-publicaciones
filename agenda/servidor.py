@@ -71,7 +71,9 @@ class Peticion(BaseHTTPRequestHandler):
             if metodo != "GET" and self.headers.get("X-Agenda") != "1":
                 return self._json(403, {"error": "Origen no permitido"})
             if metodo == "POST" and ruta == "/api/videos":
-                return self._recibir_video()
+                return self._recibir(self.agenda.almacen.recibir_video)
+            if metodo == "POST" and ruta == "/api/imagenes":
+                return self._recibir(self.agenda.almacen.recibir_imagen)
             for m, patron, accion in self.RUTAS:
                 encaja = re.fullmatch(patron, ruta)
                 if m == metodo and encaja:
@@ -80,7 +82,9 @@ class Peticion(BaseHTTPRequestHandler):
             if metodo == "GET" and ruta == "/oauth/google":
                 return self._volver_de_google(dict(urllib.parse.parse_qsl(consulta)))
             if metodo == "GET" and ruta.startswith("/videos/"):
-                return self._video(ruta.removeprefix("/videos/"))
+                return self._archivo(ruta.removeprefix("/videos/"), "video/mp4")
+            if metodo == "GET" and ruta.startswith("/imagenes/"):
+                return self._archivo(ruta.removeprefix("/imagenes/"), "image/jpeg")
             if metodo == "GET":
                 return self._pagina(ruta)
             self._json(404, {"error": "No existe"})
@@ -107,9 +111,9 @@ class Peticion(BaseHTTPRequestHandler):
             raise ValueError
         return datos
 
-    def _recibir_video(self):
+    def _recibir(self, guardar):
         self.close_connection = True  # si se rechaza a medias, lo que falte del cuerpo no se confunde con otra petición
-        self._json(200, self.agenda.almacen.recibir_video(self.rfile, int(self.headers.get("Content-Length") or 0)))
+        self._json(200, guardar(self.rfile, int(self.headers.get("Content-Length") or 0)))
 
     def _volver_de_google(self, datos):
         try:
@@ -147,9 +151,9 @@ class Peticion(BaseHTTPRequestHandler):
         self._cabeceras(200, f"{tipo}; charset=utf-8" if tipo.startswith("text/") else tipo, len(contenido))
         self.wfile.write(contenido)
 
-    def _video(self, nombre):
-        """Sirve el video por tramos, que es lo que pide el reproductor para poder adelantar."""
-        ruta = self.agenda.almacen.ruta_video(nombre)
+    def _archivo(self, nombre, tipo):
+        """Lo sirve por tramos, que es lo que pide el reproductor para poder adelantar."""
+        ruta = self.agenda.almacen.ruta(nombre)
         if not ruta.is_file():
             return self._json(404, {"error": "No existe"})
         total = ruta.stat().st_size
@@ -157,11 +161,11 @@ class Peticion(BaseHTTPRequestHandler):
         inicio = int(rango[1]) if rango else 0
         fin = min(int(rango[2]), total - 1) if rango and rango[2] else total - 1
         if inicio > fin:
-            return self._cabeceras(416, "video/mp4", 0, **{"Content-Range": f"bytes */{total}"})
+            return self._cabeceras(416, tipo, 0, **{"Content-Range": f"bytes */{total}"})
         extra = {"Accept-Ranges": "bytes"}
         if rango:
             extra["Content-Range"] = f"bytes {inicio}-{fin}/{total}"
-        self._cabeceras(206 if rango else 200, "video/mp4", fin - inicio + 1, **extra)
+        self._cabeceras(206 if rango else 200, tipo, fin - inicio + 1, **extra)
         with ruta.open("rb") as f:
             f.seek(inicio)
             faltan = fin - inicio + 1

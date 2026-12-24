@@ -15,6 +15,8 @@ const TRAZOS = {
   izquierda: 'M14.5 6l-6 6 6 6',
   derecha: 'M9.5 6l6 6-6 6',
   video: 'M4 6h11v12H4zM15 10.5l5-3v9l-5-3',
+  imagen: 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9.5v.1',
+  quitar: 'M6 6l12 12M18 6L6 18',
   reloj: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 7.5V12l3 2',
   alerta: 'M12 4.5l8.5 15h-17zM12 10v4.5M12 17v.1',
   listo: 'M5 12.5l4.5 4.5L19 7.5',

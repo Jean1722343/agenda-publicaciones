@@ -10,7 +10,7 @@
 | Datos de tu app de Google | Parameter Store, cifrados | La función y el panel |
 | Llave de AWS del panel | `~/.aws/credentials` | Tu usuario de la computadora |
 | Enlaces del celular | Dentro de la app, vencen a los siete días | Tu celular |
-| Videos y textos | `datos/` y una cubeta privada de S3 | Tú |
+| Videos, imágenes y textos | `datos/` y una cubeta privada de S3 | Tú |
 
 El panel **escribe** los permisos de tus redes, pero no puede volver a leerlos. Tampoco puede tocar otra cosa de tu cuenta de AWS: su usuario solo alcanza los recursos de la agenda.
 

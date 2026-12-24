@@ -1,6 +1,6 @@
 # Agenda Publicaciones
 
-Un panel en tu computadora para programar videos en **Instagram, Facebook, YouTube y TikTok**, con varias cuentas a la vez. Tú eliges el video, las redes y la hora. Instagram, Facebook y YouTube se publican solos, aunque tu computadora esté apagada; los de TikTok llegan a tu celular y los publicas con un botón.
+Un panel en tu computadora para programar videos, imágenes y carruseles en **Instagram, Facebook, YouTube y TikTok**, con varias cuentas a la vez. Tú eliges qué sale, las redes y la hora. Instagram, Facebook y YouTube se publican solos, aunque tu computadora esté apagada; los de TikTok llegan a tu celular y los publicas con un botón.
 
 ![Inicio: el video que sigue, los que vienen después y hasta qué día tiene videos cada cuenta](docs/inicio.png)
 
@@ -58,7 +58,8 @@ Entran como borradores: no sale nada hasta que pulses **Agendar**.
 
 - **TikTok lo publicas tú, con un botón.** Su API no aprueba apps hechas para subir videos a las cuentas de uno mismo. Por eso el panel le pasa cada video a la app de tu celular, que te avisa a su hora y llena TikTok por ti. [Más detalle](docs/arquitectura.md#tiktok).
 - **Instagram tiene que ser cuenta profesional** (creador o empresa) y estar ligada a una página de Facebook.
-- **Solo publica videos MP4**, de hasta 1 GB. En Instagram y Facebook salen como reels.
+- **Videos**: MP4 de hasta 1 GB. En Instagram y Facebook salen como reels.
+- **Imágenes y carruseles**: JPG o PNG. Hasta 10 en Instagram y Facebook, 35 en TikTok. YouTube solo recibe video.
 - **Facebook e Instagram exigen una app de Meta publicada** para que todos vean lo que sube. Mientras siga «sin publicar», un video puede salir y verlo solo tú. [Cómo se publica](docs/conectar-cuentas.md#publica-la-app).
 - **Estado del proyecto**: probado con cuentas reales en las cuatro redes en diciembre de 2026. Además tiene pruebas automáticas con AWS y las redes simuladas. Empieza con un video que no te importe.
 

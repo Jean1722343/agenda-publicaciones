@@ -14,8 +14,9 @@ from agenda.almacen import Almacen
 from .test_panel import NubeFalsa
 
 VIDEOS = Path(__file__).with_name("videos")
+IMAGENES = Path(__file__).with_name("imagenes")
 CUENTAS = {"Café Lumbre": "#b4552d", "Taller de Bici": "#2f6fb0", "Huerto en Casa": "#4f8a3c"}
-# (cuenta, título, video, días desde hoy, hora, cómo está)
+# (cuenta, título, video o None si es un carrusel, días desde hoy, hora, cómo está)
 PUBLICACIONES = [
     ("cafe-lumbre", "Tres errores al moler café", "moler", -5, 9, "publicada"),
     ("huerto-en-casa", "Albahaca que no se muere", "albahaca", -4, 12, "publicada"),
@@ -23,6 +24,7 @@ PUBLICACIONES = [
     ("cafe-lumbre", "Prensa francesa en un minuto", "prensa", -1, 18, "error"),
     ("taller-de-bici", "Cómo suena una cadena seca", "cadena", 1, 19, "programada"),
     ("huerto-en-casa", "Composta sin mal olor", "composta", 2, 12, "programada"),
+    ("cafe-lumbre", "Tres métodos para tu café de la mañana", None, 3, 9, "programada"),
     ("cafe-lumbre", "Por qué tu espresso sale ácido", "espresso", 4, 9, "programada"),
     ("huerto-en-casa", "Qué sembrar en enero", "enero", 6, 12, "borrador"),
 ]
@@ -37,11 +39,19 @@ def preparar(carpeta):
     for cuenta, titulo, video, dias, hora, como in PUBLICACIONES:
         local = modelo.ahora().astimezone().replace(hour=hora, minute=0, second=0) + timedelta(days=dias)
         cuando, tarde = modelo.a_texto(local), modelo.a_texto(local + timedelta(hours=2))
-        contenido = (VIDEOS / f"{video}.mp4").read_bytes()
+        if video:
+            contenido = (VIDEOS / f"{video}.mp4").read_bytes()
+            medio = {"video": {**agenda.almacen.recibir_video(io.BytesIO(contenido), len(contenido)), "nombre": f"{video}.mp4"}}
+            segunda = "youtube"
+        else:
+            medio, segunda = {"imagenes": []}, "facebook"
+            for ruta in sorted(IMAGENES.glob("*.jpg")):
+                recibida = agenda.almacen.recibir_imagen(io.BytesIO(ruta.read_bytes()), ruta.stat().st_size)
+                medio["imagenes"].append({**recibida, "nombre": ruta.name})
         p = agenda.guardar({
             "cuenta": cuenta, "titulo": titulo, "texto": f"{titulo}.\n\n#ejemplo",
-            "video": {**agenda.almacen.recibir_video(io.BytesIO(contenido), len(contenido)), "nombre": f"{video}.mp4"},
-            "redes": {"instagram": {"cuando": cuando}, "tiktok": {"cuando": cuando}, "youtube": {"cuando": tarde}}})
+            **medio,
+            "redes": {"instagram": {"cuando": cuando}, "tiktok": {"cuando": cuando}, segunda: {"cuando": tarde}}})
         if como == "programada":
             agenda.agendar(p["id"])
         elif como != "borrador":

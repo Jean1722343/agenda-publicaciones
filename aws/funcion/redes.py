@@ -1,14 +1,14 @@
-"""Cómo se publica un video en cada red.
+"""Cómo se publica un video, una imagen o un carrusel en cada red.
 
 Cada función recibe un `Trabajo` y devuelve `{"id": ..., "enlace": ...}`. Todas siguen el mismo orden:
 
   1. comprobar que la credencial es de la cuenta correcta,
-  2. entregar el video a la red,
+  2. entregar el video o las imágenes a la red,
   3. llamar a `trabajo.antes_de_publicar()`,
   4. hacer la única petición que publica.
 
 El paso 3 separa lo que se puede repetir sin riesgo de lo que no. Un error antes de él es un `Fallo`;
-si después la red no contesta, es un `Dudoso`: el video pudo haber salido y repetirlo lo duplicaría.
+si después la red no contesta, es un `Dudoso`: pudo haber salido y repetirlo lo duplicaría.
 """
 import json
 import os
@@ -16,13 +16,14 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 VERSION_GRAPH = os.environ.get("VERSION_GRAPH", "v26.0")
 GRAPH = f"https://graph.facebook.com/{VERSION_GRAPH}"
 
-ESPERA = 15    # segundos entre consultas mientras la red procesa el video
+ESPERA = 15    # segundos entre consultas mientras la red procesa un video
+ESPERA_IMAGEN = 3
 CONSULTAS = 20  # cuántas veces se pregunta antes de rendirse (5 minutos)
 
 
@@ -44,12 +45,13 @@ class Dudoso(Exception):
 class Trabajo:
     texto: str
     titulo: str
-    ia: bool                                # el video lleva contenido hecho con IA
+    ia: bool                                # lleva contenido hecho con IA
     ninos: bool                             # declarado como hecho para niños (YouTube)
-    bytes: int                              # tamaño del video
+    bytes: int                              # tamaño del video; 0 si son imágenes
     abrir: Callable[[], Any]                # devuelve el video como flujo de lectura
     enlace_temporal: Callable[[], str]      # URL firmada y con caducidad, para que la red lo descargue
     antes_de_publicar: Callable[[], None]
+    imagenes: list = field(default_factory=list)  # las URL firmadas, en orden: una es foto y varias, carrusel
 
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────────────────────────
@@ -112,39 +114,49 @@ def _instagram_correcto(credencial):
 
 def instagram(trabajo, credencial):
     token, ig = _instagram_correcto(credencial)
-    datos = {"media_type": "REELS", "video_url": trabajo.enlace_temporal(), "caption": trabajo.texto,
-             "share_to_feed": "true", "access_token": token}
+    if len(trabajo.imagenes) > 1:  # cada imagen se entrega aparte y el texto va solo en el carrusel
+        hijas = [_contenedor(ig, token, "la imagen", image_url=url, is_carousel_item="true") for url in trabajo.imagenes]
+        datos = {"media_type": "CAROUSEL", "children": ",".join(hijas)}
+    elif trabajo.imagenes:
+        datos = {"image_url": trabajo.imagenes[0]}
+    else:
+        datos = {"media_type": "REELS", "video_url": trabajo.enlace_temporal(), "share_to_feed": "true"}
     if trabajo.ia:
         datos["is_ai_generated"] = "true"
-    contenedor, _ = pedir(f"{GRAPH}/{ig}/media", datos)
+    contenedor = _contenedor(ig, token, "las imágenes" if trabajo.imagenes else "el video", caption=trabajo.texto, **datos)
+    trabajo.antes_de_publicar()
+    medio, _ = pedir_publicar(f"{GRAPH}/{ig}/media_publish", {"creation_id": contenedor, "access_token": token})
+    return {"id": medio["id"], "enlace": _enlace_meta(medio["id"], "permalink", token)}
+
+
+def _contenedor(ig, token, que, **datos):
+    """Entrega algo a Instagram y espera a que lo procese. Todavía no publica nada."""
+    contenedor, _ = pedir(f"{GRAPH}/{ig}/media", {**datos, "access_token": token})
     consulta = f"{GRAPH}/{contenedor['id']}?" + urllib.parse.urlencode(
         {"fields": "status_code,status", "access_token": token})
     for _ in range(CONSULTAS):
         estado, _ = pedir(consulta)
         if estado.get("status_code") == "FINISHED":
-            break
+            return contenedor["id"]
         if estado.get("status_code") in ("ERROR", "EXPIRED"):
-            raise Rechazado(f"Instagram no aceptó el video: {estado.get('status', 'sin detalle')}")
-        time.sleep(ESPERA)
-    else:
-        raise Fallo("Instagram no terminó de procesar el video a tiempo")
-    trabajo.antes_de_publicar()
-    medio, _ = pedir_publicar(f"{GRAPH}/{ig}/media_publish",
-                              {"creation_id": contenedor["id"], "access_token": token})
-    return {"id": medio["id"], "enlace": _enlace_instagram(medio["id"], token)}
+            raise Rechazado(f"Instagram no aceptó {que}: {estado.get('status', 'sin detalle')}")
+        time.sleep(ESPERA if "video_url" in datos else ESPERA_IMAGEN)
+    raise Fallo(f"Instagram no terminó de procesar {que} a tiempo")
 
 
-def _enlace_instagram(medio, token):
+def _enlace_meta(ident, campo, token):
     """El enlace es un extra: si no se consigue, la publicación sigue siendo buena."""
     try:
-        r, _ = pedir(f"{GRAPH}/{medio}?" + urllib.parse.urlencode({"fields": "permalink", "access_token": token}))
-        return r.get("permalink")
+        r, _ = pedir(f"{GRAPH}/{ident}?" + urllib.parse.urlencode({"fields": campo, "access_token": token}))
+        return r.get(campo)
     except Fallo:
         return None
 
 
 def facebook(trabajo, credencial):
     token, _ = _pagina(credencial)
+    if trabajo.imagenes:
+        return _fotos_facebook(trabajo, credencial["pagina_id"], token)
     destino = f"{GRAPH}/{credencial['pagina_id']}/video_reels"
     inicio, _ = pedir(destino, {"upload_phase": "start", "access_token": token})
     subida = inicio.get("upload_url") or f"https://rupload.facebook.com/video-upload/{VERSION_GRAPH}/{inicio['video_id']}"
@@ -155,6 +167,17 @@ def facebook(trabajo, credencial):
     pedir_publicar(destino, {"upload_phase": "finish", "video_id": inicio["video_id"], "video_state": "PUBLISHED",
                              "description": trabajo.texto, "access_token": token})
     return {"id": inicio["video_id"], "enlace": f"https://www.facebook.com/reel/{inicio['video_id']}"}
+
+
+def _fotos_facebook(trabajo, pagina, token):
+    """Sube cada foto sin publicarla y luego hace una sola publicación con todas, en su orden."""
+    fotos = [pedir(f"{GRAPH}/{pagina}/photos", {"url": url, "published": "false", "access_token": token})[0]["id"]
+             for url in trabajo.imagenes]
+    datos = {"message": trabajo.texto, "access_token": token}
+    datos.update({f"attached_media[{n}]": json.dumps({"media_fbid": foto}) for n, foto in enumerate(fotos)})
+    trabajo.antes_de_publicar()
+    r, _ = pedir_publicar(f"{GRAPH}/{pagina}/feed", datos)
+    return {"id": r["id"], "enlace": _enlace_meta(r["id"], "permalink_url", token) or f"https://www.facebook.com/{r['id']}"}
 
 
 # ── YouTube ──────────────────────────────────────────────────────────────────────────────────────
@@ -173,6 +196,8 @@ def _token_youtube(credencial):
 
 
 def youtube(trabajo, credencial):
+    if trabajo.imagenes:
+        raise Rechazado("YouTube solo acepta videos")
     token = _token_youtube(credencial)
     ficha = {"snippet": {"title": trabajo.titulo, "description": trabajo.texto, "categoryId": "24"},
              "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": trabajo.ninos,

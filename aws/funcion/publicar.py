@@ -1,4 +1,4 @@
-"""Función de AWS Lambda que publica UN video en UNA red.
+"""Función de AWS Lambda que publica UN video, UNA imagen o UN carrusel en UNA red.
 
 EventBridge Scheduler la despierta a la hora exacta con:
 
@@ -7,7 +7,8 @@ EventBridge Scheduler la despierta a la hora exacta con:
 Lo que lee y escribe en S3:
 
     publicaciones/<id>.json    la escribe el panel; aquí solo se lee
-    videos/<id>.mp4            el video; se borra cuando ya salió en todas sus redes
+    videos/<id>.mp4            el video, o las imágenes en videos/<id>/…jpg;
+                               se borran cuando ya salió en todas sus redes
     estado/<id>/<red>.json     qué pasó; lo escribe solo esta función
 
 **Nunca se publica dos veces.** Scheduler puede entregar el mismo aviso más de una vez, así que lo primero
@@ -102,9 +103,14 @@ def handler(evento, contexto):
     return {"resultado": resultado}
 
 
+def firmar(clave):
+    return s3.generate_presigned_url("get_object", Params={"Bucket": CUBETA, "Key": clave}, ExpiresIn=3600)
+
+
 def publicar(publicacion, red, destino, estado, contexto):
     """Intenta publicar y devuelve `(resultado, detalle)`. Solo repite lo que es seguro repetir."""
     video = f"videos/{publicacion['id']}.mp4"
+    imagenes = [] if publicacion.get("video") else destino.get("imagenes") or publicacion["imagenes"]
     en_el_ultimo_paso = False
 
     def antes_de_publicar():
@@ -118,10 +124,10 @@ def publicar(publicacion, red, destino, estado, contexto):
             trabajo = redes.Trabajo(
                 texto=destino.get("texto") or publicacion["texto"], titulo=publicacion["titulo"],
                 ia=publicacion["ia"], ninos=publicacion["ninos"],
-                bytes=s3.head_object(Bucket=CUBETA, Key=video)["ContentLength"],
+                bytes=0 if imagenes else s3.head_object(Bucket=CUBETA, Key=video)["ContentLength"],
                 abrir=lambda: s3.get_object(Bucket=CUBETA, Key=video)["Body"],
-                enlace_temporal=lambda: s3.generate_presigned_url(
-                    "get_object", Params={"Bucket": CUBETA, "Key": video}, ExpiresIn=3600),
+                enlace_temporal=lambda: firmar(video),
+                imagenes=[firmar(f"videos/{publicacion['id']}/{i['archivo']}") for i in imagenes],
                 antes_de_publicar=antes_de_publicar)
             return "publicada", redes.PUBLICAR[red](trabajo, credencial(publicacion["cuenta"], red))
         except redes.Dudoso as e:
@@ -137,10 +143,13 @@ def publicar(publicacion, red, destino, estado, contexto):
 
 
 def limpiar(publicacion):
-    """Borra el video si ya salió en todas sus redes. Lo demás se conserva como historial."""
+    """Borra el video o las imágenes si ya salió en todas sus redes. Lo demás se conserva como historial."""
     estados = [leer(f"estado/{publicacion['id']}/{red}.json") for red in publicacion["redes"]]
     if all(e and e["estado"] == "publicada" for e in estados):
-        s3.delete_object(Bucket=CUBETA, Key=f"videos/{publicacion['id']}.mp4")
+        base = f"videos/{publicacion['id']}"
+        grupos = [publicacion.get("imagenes"), *(d.get("imagenes") for d in publicacion["redes"].values())]
+        for clave in [f"{base}.mp4", *{f"{base}/{i['archivo']}" for grupo in grupos for i in grupo or []}]:
+            s3.delete_object(Bucket=CUBETA, Key=clave)
 
 
 def avisar(publicacion, red, resultado, error):
@@ -154,6 +163,9 @@ def comprobar(cuenta, lista):
     """Prueba las credenciales sin publicar nada. La usa el botón «Comprobar» del panel."""
     resultado = {}
     for red in lista:
+        if red == "_imagenes":  # así sabe el panel si esta función ya publica imágenes
+            resultado[red] = "bien"
+            continue
         try:
             redes.COMPROBAR[red](credencial(cuenta, red))
             resultado[red] = "bien"

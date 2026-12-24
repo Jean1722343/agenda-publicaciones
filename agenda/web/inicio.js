@@ -28,7 +28,7 @@ export function inicio() {
 function siguiente({ p, cuando }) {
   const c = cuentaDe(p.cuenta);
   return h('section', { class: 'panel siguiente', 'aria-label': 'Lo que sigue' },
-    miniatura(p.video.archivo, 'llena'),
+    miniatura(p, 'llena'),
     h('div', { class: 'siguiente-datos' },
       h('h2', {}, `Sale ${cuandoCae(cuando)} a las ${hora(cuando)}`), h('p', { class: 'falta' }, falta(cuando)),
       h('h3', {}, p.titulo), !estado.cuenta && h('span', { class: 'quien' }, avatar(c, 'chico'), c.nombre),
@@ -42,12 +42,12 @@ const nada = () => h('div', { class: 'vacio' }, icono('calendario'), h('h2', {},
   h('p', { class: 'suave' }, 'Crea una publicación o agenda un borrador, y aquí verás cuándo sale.'),
   h('a', { class: 'boton fuerte', href: '#crear' }, icono('mas'), 'Crear publicación'));
 
-/** Una cuenta y hasta qué día tiene videos: lo que dice cuándo hay que hacer más. */
+/** Una cuenta y hasta qué día tiene algo por salir: lo que dice cuándo hay que hacer más. */
 function cuenta(c) {
   const cola = pendientes(c.id);
   const ultima = cola.map(({ p }) => Object.values(p.redes).map((r) => r.cuando).sort().at(-1)).sort().at(-1);
   return h('div', { class: 'renglon' }, avatar(c), h('div', { class: 'crece' }, h('strong', {}, c.nombre),
-    h('small', {}, ultima ? `Tiene videos hasta el ${dia(ultima)}` : 'No tiene nada programado')),
+    h('small', {}, ultima ? `Tiene publicaciones hasta el ${dia(ultima)}` : 'No tiene nada programado')),
   h('span', { class: 'cuantas', title: 'Por salir', 'aria-label': `${cola.length} por salir` }, String(cola.length)));
 }
 
@@ -55,7 +55,7 @@ const redes = (c) => Object.entries(estado.datos.redes).map(([red, info]) => h('
   h('div', { class: 'crece' }, h('strong', {}, info.nombre), h('small', { class: 'una-linea' }, c.redes[red]?.usuario || 'Sin conectar')),
   c.redes[red] ? h('span', { class: 'como publicada' }, 'Conectada') : h('a', { class: 'boton chico', href: '#cuentas' }, 'Conectar')));
 
-const publicada = (p) => h('div', { class: 'renglon' }, miniatura(p.video.archivo),
+const publicada = (p) => h('div', { class: 'renglon' }, miniatura(p),
   h('div', { class: 'crece' }, h('strong', {}, p.titulo), h('small', {}, `${cuandoCae(primera(p))}, ${hora(primera(p))}`)),
   h('span', { class: 'ligas' }, Object.entries(p.redes).filter(([, r]) => /^https:\/\//.test(r.estado.enlace || '')).map(([red, r]) => {
     const e = enlace(r.estado.enlace, icono(red));

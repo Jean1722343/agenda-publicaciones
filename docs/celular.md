@@ -1,15 +1,17 @@
 # La app del celular
 
-Una app de Android que guarda tus videos de TikTok con su descripción y te deja publicarlos con un botón.
+Una app de Android que guarda tus videos y carruseles de TikTok con su descripción y te deja publicarlos con un botón.
 
 ## Cómo se usa
 
-1. En el panel agenda el video con TikTok marcado. Llega solo a la app, por internet: al abrirla o en más o menos una hora.
-2. A la hora de cada video la app te avisa. Toca **Publicar**: se abre TikTok con el video cargado y la descripción copiada.
-3. En TikTok: **Video → Siguiente**, pega la descripción y toca **Publicar**. Con el ayudante encendido, solo haces lo último.
+1. En el panel agenda el video o las imágenes con TikTok marcado. Llega solo a la app, por internet: al abrirla o en más o menos una hora.
+2. A la hora de cada video suena como alarma, un minuto como mucho y también con el celular en silencio. Toca **Publicar**: se abre TikTok con el video cargado y la descripción copiada.
+3. En TikTok: **Video → Siguiente**, pega la descripción y toca **Publicar**. Con el ayudante encendido, solo haces lo último. Con imágenes es igual, pero eliges **Foto**; el título se queda vacío por si quieres ponerle uno.
 4. Al volver, la app pregunta si salió. Lo que respondas aparece en el panel en unos minutos.
 
 El panel tiene que estar abierto un rato después de agendar, lo que tarde en subir el video. Con datos móviles, la app espera a tener wifi o a que la abras, salvo que falten menos de tres horas.
+
+La campana de arriba cambia la alarma por un aviso normal y deja probarla. **En 10 min** la repite más tarde.
 
 También puedes guardar un video que ya esté en el celular: en la galería o en WhatsApp, **Compartir → Agenda**.
 

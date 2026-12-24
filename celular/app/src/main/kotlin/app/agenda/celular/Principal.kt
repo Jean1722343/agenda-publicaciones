@@ -81,6 +81,7 @@ class Principal : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Recordatorio.callarTodo(this)  // ya está aquí: que deje de sonar
         val cambio = Ayudante.recoger()
         cambio?.let { c -> biblioteca.pieza(c.id) }?.let { p ->
             val tiktok = tiktok() ?: return@let
@@ -96,7 +97,7 @@ class Principal : Activity() {
     }
 
     private fun contar(nuevos: Int) {
-        if (nuevos > 0) avisar(if (nuevos == 1) "Llegó 1 video nuevo" else "Llegaron $nuevos videos nuevos")
+        if (nuevos > 0) avisar(if (nuevos == 1) "Llegó 1 publicación nueva" else "Llegaron $nuevos publicaciones nuevas")
     }
 
     /** Baja lo nuevo y cuenta lo publicado. Sin internet no pasa nada: el `Cartero` lo repite. */
@@ -126,7 +127,10 @@ class Principal : Activity() {
                 if (p == null) avisar("No se pudo guardar ese video")
                 else runOnUiThread { elegida = p.id; filtro = null; pintar(); elegirCuenta(p) { editar(it) } }
             }
-        } else orden.data?.lastPathSegment?.let { elegida = it; filtro = null; pintar() }
+        } else orden.data?.lastPathSegment?.let { id ->
+            elegida = id; filtro = null; pintar()
+            if (orden.action == Recordatorio.PUBLICAR) biblioteca.pieza(id)?.takeIf { it.publicado == 0L }?.let(::publicar)
+        }
     }
 
     // ── Publicar ──
@@ -138,10 +142,11 @@ class Principal : Activity() {
         if (p.usuario.isNotEmpty() && ayudanteActivo()) {  // él lee qué cuenta está abierta y la cambia
             Ayudante.cambiar(p.id, p.usuario)
             avisar("Revisando que TikTok esté en @${p.usuario}")
-            return startActivity(packageManager.getLaunchIntentForPackage(tiktok))
+            // Desde el inicio: si TikTok quedó a medio perfil o en su editor, el @ no se ve y no se podría comprobar.
+            return startActivity(packageManager.getLaunchIntentForPackage(tiktok)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         }
         if (p.usuario.isEmpty() || biblioteca.cuentas().size < 2) return mandar(p, tiktok)
-        confirmar(p, tiktok, "Este video es de ${p.cuenta}. Si tienes abierta otra cuenta, saldría ahí.")
+        confirmar(p, tiktok, "Esto es de ${p.cuenta}. Si tienes abierta otra cuenta, saldría ahí.")
     }
 
     private fun confirmar(p: Pieza, tiktok: String, motivo: String) {
@@ -166,15 +171,16 @@ class Principal : Activity() {
 
     private fun mandar(p: Pieza, tiktok: String) {
         val texto = p.texto + " "  // el espacio cierra la lista de sugerencias del último hashtag
-        val uri = Uri.parse("content://app.agenda.celular.videos/${p.archivo}")
+        val uris = p.archivos.map { Uri.parse("content://app.agenda.celular.videos/$it") }
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Descripción", texto))
-        val envio = Intent(Intent.ACTION_SEND).setType("video/mp4").setPackage(tiktok)
-            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        envio.clipData = ClipData.newRawUri("", uri)
+        val envio = Intent(if (uris.size > 1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND)
+            .setType(if (p.imagenes.isEmpty()) "video/mp4" else "image/jpeg").setPackage(tiktok).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (uris.size > 1) envio.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris)) else envio.putExtra(Intent.EXTRA_STREAM, uris[0])
+        envio.clipData = ClipData.newRawUri("", uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
         recordar(p.id)
-        if (ayudanteActivo()) Ayudante.encargar(texto)
-        else avisar("Toca Video, luego Siguiente, y pega la descripción")
-        runCatching { startActivity(envio) }.onFailure { recordar(null); avisar("TikTok no aceptó el video") }
+        if (ayudanteActivo()) Ayudante.encargar(texto, p.imagenes.isNotEmpty())
+        else avisar(if (p.imagenes.isEmpty()) "Toca Video, luego Siguiente, y pega la descripción" else "Toca Foto y pega la descripción")
+        runCatching { startActivity(envio) }.onFailure { recordar(null); avisar("TikTok no aceptó el archivo") }
     }
 
     private fun recordar(id: String?) {
@@ -211,9 +217,9 @@ class Principal : Activity() {
         hoja.removeAllViews()
         hoja.addView(encabezado(cuentas, faltan.size))
         if (cuentas.size > 1) hoja.addView(filtros(cuentas, todas.filter { it.publicado == 0L }), ancho(arriba = 12))
-        if (biblioteca.vencido) hoja.addView(aviso("Conecta el cable una vez", "Hace una semana que no se abre el panel. Ábrelo y conecta el celular para volver a recibir videos."), ancho(arriba = 14))
+        if (biblioteca.vencido) hoja.addView(aviso("Conecta el cable una vez", "Hace una semana que no se abre el panel. Ábrelo y conecta el celular para volver a recibir lo que agendes."), ancho(arriba = 14))
         if (actual != null) hoja.addView(elQueToca(actual, cuentas.size > 1 && filtro == null), ancho(arriba = 14))
-        else hoja.addView(if (todas.isEmpty()) aviso("Aquí van tus videos", "Lo que agendes en el panel llega solo por internet. La primera vez, conecta el cable con el panel abierto. También puedes compartir un video desde tu galería y elegir Agenda.")
+        else hoja.addView(if (todas.isEmpty()) aviso("Aquí van tus publicaciones", "Lo que agendes en el panel llega solo por internet. La primera vez, conecta el cable con el panel abierto. También puedes compartir un video desde tu galería y elegir Agenda.")
             else aviso("Todo publicado", "Lo próximo que agendes en el panel llega aquí solo."), ancho(arriba = 14))
         if (actual != null && !ayudanteActivo()) hoja.addView(ofrecerAyudante(), ancho(arriba = 16))
 
@@ -236,12 +242,31 @@ class Principal : Activity() {
         addView(columna().apply {
             if (c != null) setPadding(dp(12), 0, 0, 0)
             addView(letra(c?.nombre ?: if (cuentas.isEmpty()) "Agenda" else "Todas las cuentas", 22f, true, renglones = 1))
-            val cuantos = when (faltan) { 0 -> "nada por publicar"; 1 -> "falta 1 video"; else -> "faltan $faltan videos" }
+            val cuantos = when (faltan) { 0 -> "nada por publicar"; 1 -> "falta 1 publicación"; else -> "faltan $faltan publicaciones" }
             addView(letra(if (c != null) "@${c.usuario} · $cuantos" else cuantos.replaceFirstChar { it.uppercase() }, 14f, color = R.color.suave, renglones = 2))
         }, reparte())
+        addView(dibujo(R.drawable.campana, R.color.tinta).apply {
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = alTocar(null, 24)
+            contentDescription = "Cómo avisar"
+            comoBoton()
+            setOnClickListener { elegirAviso() }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
     }
 
-    /** Las cuentas en fila. La elegida lleva anillo; el número dice cuántos videos le faltan. */
+    /** Como alarma o como un aviso cualquiera. */
+    private fun elegirAviso() {
+        val falta = !Recordatorio.pantallaCompleta(this)
+        AlertDialog.Builder(this).setTitle("A la hora de publicar")
+            .setSingleChoiceItems(arrayOf("Suena como alarma, también en silencio", "Aviso normal"), if (Recordatorio.comoAlarma(this)) 0 else 1) { _, cual -> Recordatorio.elegir(this, cual == 0) }
+            .setPositiveButton("Listo", null)
+            .setNeutralButton(if (falta) "Permitir pantalla completa" else "Probar") { _, _ ->
+                if (falta) startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
+                else biblioteca.todas().filter { it.publicado == 0L }.minByOrNull { it.cuando }?.let { Recordatorio.probar(this, it) }
+            }.show()
+    }
+
+    /** Las cuentas en fila. La elegida lleva anillo; el número dice cuántas publicaciones le faltan. */
     private fun filtros(cuentas: List<Cuenta>, faltan: List<Pieza>) = HorizontalScrollView(this).apply {
         isHorizontalScrollBarEnabled = false
         addView(LinearLayout(context).apply {
@@ -269,19 +294,20 @@ class Principal : Activity() {
         })
     }
 
-    /** El video que sigue, en grande: se toca para verlo. Abajo, lo que va a decir. */
+    /** Lo que sigue, en grande: se toca para verlo. Abajo, lo que va a decir. */
     private fun elQueToca(p: Pieza, conCuenta: Boolean) = columna().apply {
         val m = resources.displayMetrics
         addView(FrameLayout(context).apply {
             setBackgroundColor(getColor(R.color.hueco))
             redondear(24)
             addView(portada(p, false), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(dibujo(R.drawable.ver, android.R.color.white).apply {
+            addView((if (p.imagenes.size > 1) letra("1/${p.imagenes.size}", 15f, true, android.R.color.white).apply { gravity = Gravity.CENTER } else dibujo(R.drawable.ver, android.R.color.white).apply {
                 setPadding(dp(12), dp(12), dp(12), dp(12))
+            }).apply {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
             }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(12), 0) })
             foreground = alTocar(null, 24)
-            contentDescription = "Ver el video ${p.titulo}"
+            contentDescription = "Ver ${p.titulo}"
             comoBoton()
             setOnClickListener { ver(p) }
         }, LinearLayout.LayoutParams(MATCH_PARENT, minOf(((m.widthPixels - dp(32)) * 1.16f).toInt(), (m.heightPixels * .47f).toInt()).coerceAtLeast(dp(240))))
@@ -381,7 +407,7 @@ class Principal : Activity() {
 
     private fun opcionesDePublicado(p: Pieza) {
         AlertDialog.Builder(this).setTitle(p.titulo)
-            .setItems(arrayOf("Ver el video", "Devolver a pendientes", "Borrar del celular")) { _, cual ->
+            .setItems(arrayOf("Ver", "Devolver a pendientes", "Borrar del celular")) { _, cual ->
                 when (cual) { 0 -> ver(p); 1 -> { marcar(p, 0) }; else -> borrar(p) }
             }.show()
     }
@@ -412,6 +438,7 @@ class Principal : Activity() {
     }
 
     private fun ver(p: Pieza) {
+        if (p.imagenes.isNotEmpty()) return verImagenes(p)
         val video = VideoView(this).apply { setVideoPath(biblioteca.video(p).path); setOnPreparedListener { it.isLooping = true; it.start() } }
         val marco = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()); addView(video, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER)) }
         val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
@@ -419,6 +446,28 @@ class Principal : Activity() {
         marco.contentDescription = "Toca para cerrar"
         marco.setOnClickListener { d.dismiss() }
         d.setOnDismissListener { video.stopPlayback() }
+        d.show()
+    }
+
+    /** Las imágenes en su orden, una debajo de otra. */
+    private fun verImagenes(p: Pieza) {
+        val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val lista = columna()
+        val ancho = resources.displayMetrics.widthPixels
+        aparte.execute {
+            biblioteca.archivos(p).mapNotNull { biblioteca.reducida(it, ancho) }.let { fotos ->
+                runOnUiThread {
+                    fotos.forEachIndexed { i, b ->
+                        lista.addView(android.widget.ImageView(this).apply {
+                            setImageBitmap(b); adjustViewBounds = true
+                            contentDescription = "Imagen ${i + 1} de ${fotos.size}. Toca para cerrar"
+                            setOnClickListener { d.dismiss() }
+                        }, ancho(abajo = 8))
+                    }
+                }
+            }
+        }
+        d.setContentView(ScrollView(this).apply { setBackgroundColor(0xFF000000.toInt()); addView(lista) })
         d.show()
     }
 

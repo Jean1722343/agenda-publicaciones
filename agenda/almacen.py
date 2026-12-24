@@ -1,4 +1,4 @@
-"""Lo que vive en esta computadora: cuentas, publicaciones y videos, en archivos JSON dentro de `datos/`.
+"""Lo que vive en esta computadora: cuentas, publicaciones, videos e imágenes, en archivos JSON dentro de `datos/`.
 
 Aquí **no hay credenciales**. Las de las redes van cifradas a AWS y las de AWS a `~/.aws/credentials`.
 """
@@ -10,15 +10,40 @@ import threading
 import time
 from pathlib import Path
 
-from .modelo import VIDEO, Invalido
+from . import modelo
+from .modelo import IMAGEN, VIDEO, Invalido
+
+
+def medir(ruta):
+    """El ancho y el alto de un JPEG, que están en su cabecera."""
+    with ruta.open("rb") as f:
+        if f.read(2) != b"\xff\xd8":
+            raise Invalido("Ese archivo no es una imagen JPG")
+        while True:
+            marca = f.read(1)
+            while marca and marca != b"\xff":  # entre bloques puede haber relleno
+                marca = f.read(1)
+            while marca == b"\xff":
+                marca = f.read(1)
+            if not marca or marca == b"\xda":  # llegaron los pixeles sin decir la medida
+                raise Invalido("Esa imagen está dañada")
+            bloque = f.read(2)
+            if marca[0] in range(0xC0, 0xD0) and marca[0] not in (0xC4, 0xC8, 0xCC):
+                medida = f.read(5)
+                alto, ancho = int.from_bytes(medida[1:3], "big"), int.from_bytes(medida[3:5], "big")
+                if not alto or not ancho:
+                    raise Invalido("Esa imagen está dañada")
+                return ancho, alto
+            f.seek(max(int.from_bytes(bloque, "big") - 2, 0), 1)
 
 
 class Almacen:
     def __init__(self, carpeta):
         self.carpeta = Path(carpeta)
         self.videos = self.carpeta / "videos"
+        self.imagenes = self.carpeta / "imagenes"
         self.publicaciones_dir = self.carpeta / "publicaciones"
-        for c in (self.videos, self.publicaciones_dir):
+        for c in (self.videos, self.imagenes, self.publicaciones_dir):
             c.mkdir(parents=True, exist_ok=True)
         self.candado = threading.RLock()  # el servidor atiende varias peticiones a la vez
 
@@ -75,10 +100,17 @@ class Almacen:
 
     def borrar_publicacion(self, ident):
         with self.candado:
-            archivo = self.publicacion(ident)["video"]["archivo"]
+            suyos = modelo.archivos(self.publicacion(ident))
             self._ruta(ident).unlink()
-            if not any(p["video"]["archivo"] == archivo for p in self.publicaciones()):
-                self.ruta_video(archivo).unlink(missing_ok=True)
+            self.soltar(suyos)
+
+    def soltar(self, nombres):
+        """Borra los archivos que ya no usa ninguna publicación."""
+        with self.candado:
+            en_uso = {a for p in self.publicaciones() for a in modelo.archivos(p)}
+            for archivo in nombres:
+                if archivo not in en_uso:
+                    self.ruta(archivo).unlink(missing_ok=True)
 
     # ── TikTok ──
     # Lo publica la persona desde su celular, así que su estado vive aquí y no en AWS.
@@ -102,18 +134,34 @@ class Almacen:
         with self.candado:
             self._escribir(self.carpeta / "celular.json", datos)
 
-    # ── Videos ──
-    def ruta_video(self, archivo):
-        if not re.fullmatch(r"[a-z0-9-]+\.mp4", archivo):
-            raise Invalido("Ese video no existe")
-        return self.videos / archivo
+    # ── Videos e imágenes ──
+    def ruta(self, archivo):
+        if not re.fullmatch(r"[a-z0-9-]+\.(mp4|jpg)", archivo):
+            raise Invalido("Ese archivo no existe")
+        return (self.videos if archivo.endswith(".mp4") else self.imagenes) / archivo
 
     def recibir_video(self, flujo, total):
-        """Guarda un MP4 leyendo por partes, sin cargarlo entero en memoria."""
         if not 0 < total <= VIDEO:
             raise Invalido("El video debe pesar entre 1 byte y 1 GB")
-        archivo = f"v-{secrets.token_hex(8)}.mp4"
-        temporal = self.videos / f"{archivo}.parte"
+
+        def revisar(ruta):
+            with ruta.open("rb") as f:
+                if f.read(12)[4:8] != b"ftyp":
+                    raise Invalido("Ese archivo no es un MP4")
+        return self._recibir(flujo, total, f"v-{secrets.token_hex(8)}.mp4", revisar)
+
+    def recibir_imagen(self, flujo, total):
+        if not 0 < total <= IMAGEN:
+            raise Invalido("Cada imagen puede pesar hasta 8 MB")
+        archivo = f"i-{secrets.token_hex(8)}.jpg"
+        recibida = self._recibir(flujo, total, archivo, medir)
+        ancho, alto = medir(self.ruta(archivo))
+        return {**recibida, "ancho": ancho, "alto": alto}
+
+    def _recibir(self, flujo, total, archivo, revisar):
+        """Guarda un archivo leyendo por partes, sin cargarlo entero en memoria."""
+        destino_final = self.ruta(archivo)
+        temporal = destino_final.with_name(f"{archivo}.parte")
         try:
             with temporal.open("wb") as destino:
                 faltan = total
@@ -123,10 +171,8 @@ class Almacen:
                         raise Invalido("La subida se cortó")
                     destino.write(trozo)
                     faltan -= len(trozo)
-            with temporal.open("rb") as f:
-                if f.read(12)[4:8] != b"ftyp":
-                    raise Invalido("Ese archivo no es un MP4")
-            os.replace(temporal, self.videos / archivo)
+            revisar(temporal)
+            os.replace(temporal, destino_final)
         finally:
             temporal.unlink(missing_ok=True)
         return {"archivo": archivo, "bytes": total}

@@ -126,6 +126,10 @@ input[role=switch]:checked::after { transform: translateX(16px); }
 .miniatura { flex: none; width: 40px; aspect-ratio: 9 / 14; border-radius: 5px; overflow: hidden; display: grid; place-content: center; background: var(--hueco); color: var(--suave); }
 .miniatura.llena { width: 100%; aspect-ratio: 9 / 16; border-radius: 10px; }
 .miniatura.llena .icono { width: 30px; height: 30px; }
+.miniatura { position: relative; }
+.cuantas-son { position: absolute; right: 4px; top: 4px; display: none; gap: 3px; align-items: center; padding: 2px 6px; border-radius: 6px; background: rgb(10 14 22 / .72); color: #fff; font-size: 12px; font-weight: 600; }
+.miniatura .cuantas-son .icono { width: 13px; height: 13px; }
+.llena .cuantas-son { display: flex; }
 .miniatura img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sellos { display: flex; flex-wrap: wrap; gap: 4px 7px; }
 .sello { display: inline-flex; align-items: center; gap: 1px; }
@@ -229,6 +233,19 @@ input[role=switch]:checked::after { transform: translateX(16px); }
 .soltar, .tapado { position: relative; cursor: pointer; }
 .soltar { display: grid; gap: 4px; justify-items: center; padding: 30px 16px; border: 1.5px dashed var(--suave); border-radius: var(--radio); text-align: center; }
 .soltar .icono { width: 30px; height: 30px; color: var(--enlace); }
+.zona-video { display: grid; gap: 12px; }
+.imagenes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.imagenes li { position: relative; aspect-ratio: 4 / 5; border-radius: var(--radio); background: var(--hueco); }
+.imagenes li:not(.soltar) { overflow: hidden; }
+.imagenes img { width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+.imagenes .cuantas { position: absolute; left: 6px; top: 6px; }
+.imagenes .soltar { padding: 8px; place-content: center; background: none; }
+.imagenes .soltar .icono { width: 22px; height: 22px; justify-self: center; }
+.orden { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; padding: 4px; background: rgb(10 14 22 / .66); }
+.orden button { width: 28px; height: 28px; padding: 0; display: grid; place-content: center; border: 0; border-radius: 6px; background: none; color: #fff; }
+.orden button:hover:not(:disabled) { background: rgb(255 255 255 / .2); }
+.orden button:disabled { opacity: .3; }
+.orden .icono { width: 16px; height: 16px; }
 .soltar:hover, .encima .soltar { border-color: var(--enlace); background: var(--elegido); }
 .zona-video input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 :is(.soltar, .tapado):has(:focus-visible) { outline: 2px solid var(--enlace); outline-offset: 2px; }
@@ -249,6 +266,12 @@ progress { width: 100%; height: 8px; }
 .ver-redes button[aria-pressed=true] { background: var(--elegido); box-shadow: inset 0 0 0 1.5px var(--enlace); }
 .pantalla { position: relative; aspect-ratio: 9 / 16; max-height: calc(100vh - 170px); justify-self: center; width: 100%; max-width: calc((100vh - 170px) * 9 / 16); border-radius: 26px; border: 7px solid #05070a; box-shadow: 0 0 0 1px var(--linea), var(--sombra); overflow: hidden; background: #0d1015; color: #fff; }
 .pantalla video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pantalla .foto { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cual { position: absolute; right: 12px; top: 12px; padding: 3px 9px; border-radius: 12px; background: rgb(10 14 22 / .7); font-size: 12px; font-variant-numeric: tabular-nums; }
+.flecha { position: absolute; top: 50%; z-index: 1; width: 34px; height: 34px; margin-top: -17px; padding: 0; display: grid; place-content: center; border: 0; border-radius: 50%; background: rgb(10 14 22 / .7); color: #fff; }
+.flecha.izquierda { left: 8px; }
+.flecha.derecha { right: 8px; }
+.flecha:hover { background: rgb(10 14 22 / .9); }
 .sin-video { height: 100%; display: grid; gap: 8px; place-content: center; justify-items: center; color: #aeb6c2; font-size: 14px; }
 .encima-video { position: absolute; inset: 0; pointer-events: none; text-shadow: 0 1px 3px rgb(0 0 0 / .6); background: linear-gradient(transparent 58%, rgb(0 0 0 / .72)); }
 .reproducir { position: absolute; inset: 0; margin: auto; width: 60px; height: 60px; display: grid; place-content: center; border: 0; border-radius: 50%; background: rgb(10 14 22 / .62); color: #fff; transition: opacity .15s; }

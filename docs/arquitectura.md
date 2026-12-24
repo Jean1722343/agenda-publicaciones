@@ -4,7 +4,7 @@
 
 | Servicio | Para qué | Por qué ese |
 |---|---|---|
-| **S3** | Los videos en espera, sus textos y el estado de cada red | Barato, y su escritura condicional sirve de candado |
+| **S3** | Los videos e imágenes en espera, sus textos y el estado de cada red | Barato, y su escritura condicional sirve de candado |
 | **EventBridge Scheduler** | Un aviso por publicación y red | Sale a la hora exacta y no cobra por esperar |
 | **Lambda** | La función que publica | Solo existe el rato que tarda en subir el video |
 | **Parameter Store** | Los permisos de cada red, cifrados | Gratis en su nivel estándar |
@@ -16,8 +16,8 @@ Todo se crea con una sola plantilla de CloudFormation, [`aws/plantilla.yaml`](..
 
 ## El recorrido de una publicación
 
-1. El panel guarda el video y sus datos en `datos/`, en tu computadora. Eso es un **borrador**.
-2. Al agendar, sube a S3 el video y un JSON, y crea **un aviso por red** en EventBridge Scheduler.
+1. El panel guarda el video o las imágenes y sus datos en `datos/`, en tu computadora. Eso es un **borrador**.
+2. Al agendar, sube a S3 los archivos y un JSON, y crea **un aviso por red** en EventBridge Scheduler.
 3. A la hora, el aviso despierta a la función `agenda-publicar` con tres datos: qué publicación, qué red y qué hora.
 4. La función compara esa hora con la del JSON. Si no coinciden, es que la moviste o la cancelaste, y no hace nada.
 5. Reserva la red escribiendo `estado/<id>/<red>.json`, publica y anota ahí el resultado.
@@ -98,12 +98,14 @@ datos/                         en tu computadora, fuera de Git
   cuentas.json                 las cuentas y el usuario de cada red
   publicaciones/<id>.json      borradores y publicaciones
   videos/                      los MP4
+  imagenes/                    las imágenes, ya en JPG
   tiktok.json                  lo que ya publicaste en TikTok
   celular.json                 lo último que contó la app
 
 S3                             solo lo agendado
   publicaciones/<id>.json      lo escribe el panel
   videos/<id>.mp4              se borra cuando ya salió en todas
+  videos/<id>/<archivo>.jpg    lo mismo, cuando son imágenes
   estado/<id>/<red>.json       cómo le fue a cada red
   celular/                     lista, reporte y videos de TikTok que van en camino
 

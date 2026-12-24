@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Un video con su descripción. `cuando` y `publicado` son milisegundos; 0 significa que no tiene. */
+/** Un video, una foto o un carrusel con su descripción. `cuando` y `publicado` son milisegundos; 0 significa que no tiene. */
 data class Pieza(
     val id: String,
     val titulo: String,
@@ -23,7 +23,10 @@ data class Pieza(
     val cuenta: String = "",         // el nombre que le pusiste en el panel
     val usuario: String = "",        // el @ de TikTok donde debe salir
     val color: String = "",
-)
+    val imagenes: List<String> = emptyList(),  // en su orden; vacía si es un video
+) {
+    val archivos get() = imagenes.ifEmpty { listOf(archivo) }
+}
 
 /** Una cuenta de TikTok del panel. */
 data class Cuenta(val usuario: String, val nombre: String, val color: String)
@@ -52,15 +55,20 @@ class Biblioteca private constructor(private val contexto: Context) {
         .map { Cuenta(it.usuario, it.cuenta.ifEmpty { it.usuario }, it.color) }.distinctBy { it.usuario }.sortedBy { it.nombre.lowercase() }
 
     fun video(p: Pieza) = File(carpeta, p.archivo)
+    fun archivos(p: Pieza) = p.archivos.map { File(carpeta, it) }
 
     @Synchronized
     fun poner(p: Pieza) = escribir(todas().filter { it.id != p.id } + p)
 
     @Synchronized
     fun quitar(p: Pieza) {
-        video(p).delete()
-        portada(p).delete()
+        borrar(p)
         escribir(todas().filter { it.id != p.id })
+    }
+
+    private fun borrar(p: Pieza) {
+        archivos(p).forEach { it.delete() }
+        portada(p).delete()
     }
 
     /** Junta lo que dejó el panel por el cable. */
@@ -88,15 +96,17 @@ class Biblioteca private constructor(private val contexto: Context) {
         val lista = entrada.getJSONArray("piezas")
         val llegan = List(lista.length()) { leer(lista.getJSONObject(it)).copy(delPanel = true) }
         val antes = todas().associateBy { it.id }
-        val juntas = llegan.filter { video(it).exists() }.map { nueva ->
+        val juntas = llegan.filter { p -> archivos(p).all { it.exists() } }.map { nueva ->
             val vieja = antes[nueva.id] ?: return@map nueva
-            if (vieja.publicado > 0) vieja
-            else nueva.copy(texto = if (vieja.textoPropio) vieja.texto else nueva.texto, textoPropio = vieja.textoPropio)
+            if (vieja.publicado > 0) return@map vieja
+            // Se cambió el video o alguna imagen en el panel: lo viejo ya no sirve.
+            if (vieja.archivos != nueva.archivos) borrar(vieja.copy(imagenes = vieja.archivos - nueva.archivos.toSet()))
+            nueva.copy(texto = if (vieja.textoPropio) vieja.texto else nueva.texto, textoPropio = vieja.textoPropio)
         }
         val ids = llegan.map { it.id }.toSet()
         // Lo del panel que ya no viene se canceló allá; lo publicado y lo agregado aquí se queda.
         val (quedan, sobran) = antes.values.filter { it.id !in ids }.partition { !it.delPanel || it.publicado > 0 || it.devuelta }
-        sobran.forEach { video(it).delete(); portada(it).delete() }
+        sobran.forEach(::borrar)
         escribir(quedan + juntas)
         return juntas.count { it.id !in antes }
     }
@@ -136,15 +146,23 @@ class Biblioteca private constructor(private val contexto: Context) {
     private fun anotarReporte(piezas: List<Pieza>) {
         // Un cero le dice al panel que esa no se publicó.
         val hechas = piezas.filter { it.delPanel && (it.publicado > 0 || it.devuelta) }.associate { it.id to it.publicado / 1000 }
-        val nuevo = JSONObject().put("tengo", JSONArray(carpeta.list { _, n -> n.endsWith(".mp4") }!!.sorted())).put("publicados", JSONObject(hechas))
+        val nuevo = JSONObject().put("tengo", JSONArray(carpeta.list { _, n -> n.endsWith(".mp4") || n.endsWith(".jpg") }!!.sorted())).put("publicados", JSONObject(hechas))
         val antes = if (reporte.exists()) JSONObject(reporte.readText()).apply { remove("momento") }.toString() else null
         if (nuevo.toString() != antes) guardar(reporte, nuevo.put("momento", System.currentTimeMillis()).toString())
     }
 
     fun portada(p: Pieza) = File(contexto.cacheDir, "${p.id}-g.jpg")
 
-    /** El fotograma del segundo uno. Tarda, así que se llama fuera del hilo de la pantalla. */
+    /** Una imagen reducida al ancho que se va a ver, para no llenar la memoria. */
+    fun reducida(archivo: File, ancho: Int): Bitmap? {
+        val medida = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(archivo.path, medida)
+        return BitmapFactory.decodeFile(archivo.path, BitmapFactory.Options().apply { inSampleSize = maxOf(1, Integer.highestOneBit(maxOf(1, medida.outWidth / ancho))) })
+    }
+
+    /** La primera imagen, o el fotograma del segundo uno. Tarda, así que se llama fuera del hilo de la pantalla. */
     fun imagen(p: Pieza, chica: Boolean): Bitmap? {
+        if (p.imagenes.isNotEmpty()) return reducida(video(p), if (chica) 360 else 720)
         val guardada = portada(p)
         if (!guardada.exists()) {
             val lector = MediaMetadataRetriever()
@@ -177,11 +195,13 @@ class Biblioteca private constructor(private val contexto: Context) {
         .put("id", p.id).put("titulo", p.titulo).put("texto", p.texto).put("archivo", p.archivo)
         .put("cuando", p.cuando).put("publicado", p.publicado).put("delPanel", p.delPanel).put("textoPropio", p.textoPropio).put("devuelta", p.devuelta)
         .put("cuenta", p.cuenta).put("usuario", p.usuario).put("color", p.color)
+        .put("imagenes", JSONArray(p.imagenes.map { JSONObject().put("archivo", it) }))
 
     private fun leer(o: JSONObject) = Pieza(
         o.getString("id"), o.getString("titulo"), o.getString("texto"), File(o.getString("archivo")).name,
         o.optLong("cuando"), o.optLong("publicado"), o.optBoolean("delPanel"), o.optBoolean("textoPropio"), o.optBoolean("devuelta"),
         o.optString("cuenta"), o.optString("usuario"), o.optString("color"),
+        o.optJSONArray("imagenes")?.let { l -> List(l.length()) { File(l.getJSONObject(it).getString("archivo")).name } }.orEmpty(),
     )
 
     companion object {

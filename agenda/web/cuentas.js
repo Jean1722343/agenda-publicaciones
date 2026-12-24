@@ -61,7 +61,7 @@ export function formularioCuenta(c) {
     titulo: c ? 'Editar cuenta' : 'Agregar cuenta', boton: 'Guardar',
     cuerpo: [campo('Nombre', 'nombre', { value: c?.nombre || '', maxlength: 60 }),
       campo('Color', 'color', { type: 'color', value: c?.color || '#1f6fe0' }),
-      interruptor('Sus videos están hechos con IA', 'Instagram y YouTube les ponen su etiqueta.', { name: 'ia', checked: !!c?.ia }),
+      interruptor('Lo que publica está hecho con IA', 'Instagram y YouTube le ponen su etiqueta.', { name: 'ia', checked: !!c?.ia }),
       interruptor('Sus videos son para niños', 'YouTube obliga a declararlo y quita los comentarios.', { name: 'ninos', checked: !!c?.ninos })],
     izquierda: c && h('button', {
       class: 'boton borrar izquierda', type: 'button', onclick: async () => {

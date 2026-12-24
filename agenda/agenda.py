@@ -3,6 +3,7 @@ import re
 import time
 
 from . import conexiones, modelo, nube as nube_
+from .almacen import medir
 from .modelo import Invalido
 
 CORTADA = 16 * 60  # la función dura 15 minutos como máximo: pasado ese tiempo, «procesando» es que se cortó
@@ -46,7 +47,7 @@ class Agenda:
 
     @staticmethod
     def _en_el_celular(p, destino, tengo):
-        if p["video"]["archivo"] not in tengo:
+        if any(m["archivo"] not in tengo for m in modelo.medios(p, "tiktok")):
             return {"estado": "por_enviar"}
         return {"estado": "te_toca" if modelo.a_fecha(destino["cuando"]) < modelo.ahora() else "en_la_app"}
 
@@ -171,18 +172,31 @@ class Agenda:
         with self.almacen.candado:
             anterior = self.almacen.publicacion(ident) if ident else None
             nueva = modelo.publicacion(datos, self.almacen.cuentas(), anterior)
-            if not self.almacen.ruta_video(nueva["video"]["archivo"]).exists():
-                raise Invalido("Falta el video")
+            self._revisar_archivos(nueva)
             if anterior:
                 atendidas = self._atendidas(ident)
                 if atendidas and (nueva["cuenta"] != anterior["cuenta"]
-                                  or nueva["video"]["archivo"] != anterior["video"]["archivo"]):
-                    raise Invalido("Ya salió en alguna red: no se puede cambiar de cuenta ni de video. Haz una nueva")
+                                  or not modelo.mismos(nueva, anterior)):
+                    raise Invalido("Ya salió en alguna red: no se puede cambiar de cuenta, de video ni de imágenes. Haz una nueva")
                 self._cancelar_pendientes(anterior, atendidas)
                 for red in atendidas:  # lo que ya pasó no se reescribe
                     nueva["redes"][red] = anterior["redes"][red]
             self.almacen.guardar_publicacion(nueva)
+            if anterior:
+                self.almacen.soltar(modelo.archivos(anterior))
         return nueva
+
+    def _revisar_archivos(self, p):
+        """Que todo exista y que Instagram vaya a aceptar la forma: si no, fallaría hasta la hora de salir."""
+        for archivo in modelo.archivos(p):
+            if not self.almacen.ruta(archivo).exists():
+                raise Invalido("Falta el video" if p["video"] else "Falta una de las imágenes")
+        if p["imagenes"] and "instagram" in p["redes"]:
+            for n, m in enumerate(modelo.medios(p, "instagram"), 1):
+                ancho, alto = medir(self.almacen.ruta(m["archivo"]))
+                if not modelo.PROPORCION[0] <= ancho / alto <= modelo.PROPORCION[1]:
+                    raise Invalido(f"Instagram no acepta la imagen {n}: mide {ancho}×{alto}. "
+                                   "Va de 4:5 vertical (1080×1350) a 1.91:1 horizontal")
 
     def agendar(self, ident):
         """Crea un aviso en AWS por cada red que falte. TikTok solo se marca: `Celular` lo pasa a la app."""
@@ -200,7 +214,9 @@ class Agenda:
                 if modelo.a_fecha(p["redes"][red]["cuando"]) < modelo.ahora() + modelo.ANTICIPACION:
                     raise Invalido(f"La hora de {nombre} ya pasó o está demasiado cerca")
             if any(red != "tiktok" for red in faltan):
-                self._nube().subir_video(ident, self.almacen.ruta_video(p["video"]["archivo"]))
+                if p.get("imagenes") and not self._nube().acepta_imagenes():
+                    raise Invalido("Tu AWS todavía no sabe publicar imágenes. Actualízalo: corre aws/desplegar.sh en CloudShell")
+                self._nube().subir_medios(p, self.almacen.ruta)
                 self._nube().guardar_publicacion(p)
             for red in faltan:
                 if red != "tiktok":
@@ -256,7 +272,7 @@ class Agenda:
                                                "momento": int(modelo.ahora().timestamp())})
             elif accion == "reintentar":
                 p["redes"][red].update(cuando=nube_.en_un_minuto(modelo.ahora()), programada=False)
-                nube.subir_video(ident, self.almacen.ruta_video(p["video"]["archivo"]))
+                nube.subir_medios(p, self.almacen.ruta)
                 nube.guardar_publicacion(p)
                 nube.cancelar(ident, red)
                 nube.borrar_estado(ident, red)

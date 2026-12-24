@@ -52,7 +52,7 @@ export function calendario() {
 function cita({ p, cuando, redes }) {
   const c = cuentaDe(p.cuenta);
   return h('a', { class: `cita ${grupoDe(p)}`, href: `#editar/${p.id}`, title: `${c.nombre}: ${p.titulo}`, color: c.color },
-    miniatura(p.video.archivo),
+    miniatura(p),
     h('span', { class: 'cita-texto' },
       h('span', { class: 'cita-hora' }, !estado.cuenta && avatar(c, 'mini'), hora(cuando)),
       h('b', {}, p.titulo), sellos(p, redes)));
@@ -95,10 +95,10 @@ export function contenido() {
 }
 
 const tarjeta = (p) => h('a', { class: 'tarjeta', href: `#editar/${p.id}` },
-  h('span', { class: 'cartel' }, miniatura(p.video.archivo, 'llena'), sellos(p)),
+  h('span', { class: 'cartel' }, miniatura(p, 'llena'), sellos(p)),
   h('strong', {}, p.titulo), h('small', {}, `${cuandoCae(primera(p))}, ${hora(primera(p))}`));
 
-export const fila = (p) => h('a', { class: 'fila', href: `#editar/${p.id}` }, miniatura(p.video.archivo),
+export const fila = (p) => h('a', { class: 'fila', href: `#editar/${p.id}` }, miniatura(p),
   h('span', { class: 'crece' }, h('strong', {}, p.titulo), h('small', { class: 'una-linea' }, p.texto)),
   sellos(p), h('span', { class: 'cuando' }, dia(primera(p)), h('small', {}, hora(primera(p)))));
 

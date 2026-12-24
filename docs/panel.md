@@ -41,7 +41,7 @@ Todo lo que hay, en galería o en lista:
 ![Crear una publicación](crear.png)
 
 1. Elige la cuenta y las redes.
-2. Suelta el video: MP4 vertical, de hasta 1 GB.
+2. Suelta el video (MP4 vertical, de hasta 1 GB) o las imágenes, JPG o PNG. Con varias sale un carrusel, en el orden en que las dejes: hasta 10 en Instagram y Facebook, y 35 en TikTok. YouTube solo recibe video.
 3. Escribe el título (solo se ve en YouTube) y el texto. Con los logos puedes poner **un texto distinto en una red**.
 4. Elige día y hora. Con **Una hora distinta por red**, cada una lleva la suya.
 5. Marca **Hecho con IA** (en TikTok lo decides al publicar) o **Para niños** si corresponde. Cada cuenta puede traerlo marcado de inicio.

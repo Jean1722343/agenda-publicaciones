@@ -15,12 +15,12 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 /**
- * El camino por internet. El panel deja en su almacén de AWS una lista y los videos que faltan; aquí se bajan
+ * El camino por internet. El panel deja en su almacén de AWS una lista y los archivos que faltan; aquí se bajan
  * y se contesta qué llegó y qué se publicó. La app no guarda llaves: solo enlaces que vencen a los siete días
  * y que se renuevan con cada lista. El primero llega por el cable.
  */
 object Buzon {
-    /** Devuelve cuántos videos llegaron. Con `callado` no gasta datos móviles en lo que no urge. */
+    /** Devuelve cuántas publicaciones llegaron. Con `callado` no gasta datos móviles en lo que no urge. */
     @Synchronized
     fun pasar(contexto: Context, callado: Boolean = false): Int {
         val b = Biblioteca.de(contexto)
@@ -53,20 +53,25 @@ object Buzon {
         val piezas = lista.getJSONArray("piezas")
         for (i in 0 until piezas.length()) {
             val p = piezas.getJSONObject(i)
-            val destino = File(b.carpeta, File(p.getString("archivo")).name)
-            val total = p.getLong("bytes")
-            if (!p.has("url") || destino.length() == total) continue
             if (callado && conDatos && p.getLong("cuando") > System.currentTimeMillis() + 3 * 3600_000) continue
-            val parte = File(destino.path + ".baja")
-            val conexion = abrir(p.getString("url"))
-            try {
-                if (conexion.responseCode != 200) continue
-                conexion.inputStream.use { de -> parte.outputStream().use { de.copyTo(it, 1 shl 16) } }
-                if (parte.length() == total) parte.renameTo(destino)
-            } finally {
-                conexion.disconnect()
-                parte.delete()
-            }
+            val imagenes = p.optJSONArray("imagenes")
+            if (imagenes == null) bajarUno(b, p) else for (n in 0 until imagenes.length()) bajarUno(b, imagenes.getJSONObject(n))
+        }
+    }
+
+    private fun bajarUno(b: Biblioteca, a: JSONObject) {
+        val destino = File(b.carpeta, File(a.getString("archivo")).name)
+        val total = a.getLong("bytes")
+        if (!a.has("url") || destino.length() == total) return
+        val parte = File(destino.path + ".baja")
+        val conexion = abrir(a.getString("url"))
+        try {
+            if (conexion.responseCode != 200) return
+            conexion.inputStream.use { de -> parte.outputStream().use { de.copyTo(it, 1 shl 16) } }
+            if (parte.length() == total) parte.renameTo(destino)
+        } finally {
+            conexion.disconnect()
+            parte.delete()
         }
     }
 
